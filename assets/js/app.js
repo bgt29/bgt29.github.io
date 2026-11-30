@@ -221,10 +221,12 @@ fill('bio', String(T(h.bio)).split('\n').filter(function (s) { return s.trim(); 
 .map(function (s) {
 s = s.trim();
 if (/\s·\s/.test(s)) {
-return '<span class="bio__chips">' + s.split(/\s*·\s*/).filter(Boolean).map(function (c, i) {
+var chips = s.split(/\s*·\s*/).filter(Boolean).map(function (c, i) {
 var ic = (h.bioIcons || [])[i];
 return '<span class="chip">' + (ic ? icon(ic, 16) : '') + esc(typo(c)) + '</span>';
-}).join('') + '</span>';
+});
+return '<span class="bio__chips">' + chips.slice(0, -2).join('') +
+'<span class="bio__chip-pair">' + chips.slice(-2).join('') + '</span></span>';
 }
 return '<span class="bio__line">' + esc(typo(s)) + '</span>';
 }).join('') + (HAS_SERVICES

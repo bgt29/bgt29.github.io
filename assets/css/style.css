@@ -421,6 +421,7 @@ font-family: var(--display); font-size: calc(13px * var(--fs-k, 1)); font-weight
 .bio__line:first-child { margin-top: 0; }
 .bio__chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .bio__chips, .tile__chips { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.bio__chip-pair { display: inline-flex; flex-wrap: wrap; gap: inherit; }
 :is(.bio__chips, .tile__chips) .chip {
 display: inline-flex; align-items: center; gap: 6px;
 padding: 0; border: 0; border-radius: 0; background: none;
