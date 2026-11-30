@@ -7,14 +7,12 @@ var EN = window.SITE_LANG === 'en';
 var tr = window.SITE_T || function (v) { return v && typeof v === 'object' ? (v.ru || '') : (v || ''); };
 var POLICY = EN ? '/privacy/?lang=en' : '/privacy/';
 var UI = EN ? {
-text: 'I use cookies and Yandex Metrica to see how many people visit ' +
-'this page. The counter stays off unless you agree.',
+text: 'With your consent, I use cookies and Yandex Metrica to measure site activity.',
 more: 'Details', yes: 'Accept', no: 'Decline', region: 'Cookie notice',
 stateYes: 'counter allowed', stateNo: 'counter denied',
 stateNone: 'you haven’t decided yet — the counter is off'
 } : {
-text: 'Я использую куки и Яндекс.Метрику, чтобы видеть, сколько людей заходит ' +
-'на страницу. Без вашего согласия счётчик не включится.',
+text: 'С вашего согласия куки и Яндекс.Метрика помогают измерять посещения и действия на сайте.',
 more: 'Подробнее', yes: 'Принять', no: 'Отказаться', region: 'Уведомление о куки',
 stateYes: 'счётчик разрешён', stateNo: 'счётчик запрещён',
 stateNone: 'вы ещё не решили — счётчик выключен'
@@ -35,6 +33,15 @@ document.addEventListener('site-pageview', function (e) {
 if (!loaded || !window.ym) return;
 var from = e.detail && e.detail.from;
 window.ym(+ID, 'hit', location.href, from ? { title: document.title, referer: from } : { title: document.title });
+});
+document.addEventListener('click', function (e) {
+if (!loaded || get() !== 'yes' || !window.ym ||
+!/^(www\.)?kirillbuldakov\.ru$/i.test(location.hostname)) return;
+var link = e.target.closest && e.target.closest('a[data-contact-channel]');
+if (!link) return;
+var channel = link.getAttribute('data-contact-channel');
+if (['telegram', 'vk', 'email'].indexOf(channel) < 0) return;
+window.ym(+ID, 'reachGoal', 'contact_' + channel, { page: location.pathname });
 });
 function loadMetrika() {
 if (loaded) return;

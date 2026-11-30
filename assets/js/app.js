@@ -696,11 +696,11 @@ return url + (url.indexOf('?') < 0 ? '?' : '&') + 'text=' + encodeURIComponent(t
 function ctaPair(ask, tg, cls, vk) {
 var S = C.services || {}, out = '';
 if (S.orderUrl) {
-out += '<a class="cta-btn cta-btn--tg' + (cls ? ' ' + cls : '') + '" href="' + esc(askUrl(S.orderUrl, ask)) + '" target="_blank" rel="noopener">' +
+out += '<a class="cta-btn cta-btn--tg' + (cls ? ' ' + cls : '') + '" data-contact-channel="telegram" href="' + esc(askUrl(S.orderUrl, ask)) + '" target="_blank" rel="noopener">' +
 icon('telegram', 18) + '<span class="cta-long">' + esc(tg || UI.write) + '</span><span class="cta-short">Telegram</span></a>';
 }
 if (S.orderVk) {
-out += '<a class="cta-btn cta-btn--vk" href="' + esc(S.orderVk) + '" target="_blank" rel="noopener">' +
+out += '<a class="cta-btn cta-btn--vk" data-contact-channel="vk" href="' + esc(S.orderVk) + '" target="_blank" rel="noopener">' +
 icon('vk', 18) + '<span class="cta-long">' + esc(vk || UI.writeVk) + '</span><span class="cta-short">' + (LANG === 'en' ? 'VK' : 'ВК') + '</span></a>';
 }
 return out ? '<div class="cta-row">' + out + '</div>' : '';
@@ -971,8 +971,6 @@ if (window.SITE_UTIL) window.SITE_UTIL.page = page;
 renderHero();
 var works = document.querySelector('[data-section="works"]');
 if (works) {
-works.classList.remove('is-warming');
-works.removeAttribute('aria-hidden');
 works.innerHTML = '';
 works.hidden = true;
 }
@@ -1096,7 +1094,7 @@ var swipeEls = [];
 function swipeTargets() {
 return Array.prototype.filter.call(document.querySelectorAll(
 '.top, [data-bind="links"], [data-section="works"], [data-section="reviews"], [data-section="now"], [data-section="services"]'), function (el) {
-return !el.hidden && el.offsetParent !== null && !el.classList.contains('is-warming');
+return !el.hidden && el.offsetParent !== null;
 });
 }
 var swipeFrame = 0, swipeNext = 0;
@@ -1197,24 +1195,10 @@ mode = 'no';
 }, { passive: true });
 }
 function warmUp() {
-if (!HAS_WORKS || PAGE === 'portfolio' || !window.SITE_RENDER_WORKS || !window.SITE_UTIL) return;
+if (!HAS_WORKS || PAGE === 'portfolio' || !window.SITE_RENDER_WORKS) return;
 var c = navigator.connection;
-if (c && (c.saveData || /(^|-)2g$/.test(c.effectiveType || ''))) return;
-var works = document.querySelector('[data-section="works"]');
-if (!works || !works.hidden) return;
-var page = window.SITE_UTIL.page;
-works.classList.add('is-warming');
-works.setAttribute('aria-hidden', 'true');
-window.SITE_UTIL.page = 'portfolio';
-try { window.SITE_RENDER_WORKS(); } catch (e) {}
-window.SITE_UTIL.page = page;
-Array.prototype.forEach.call(works.querySelectorAll('.fade'), function (el) { el.classList.add('is-in'); });
-setTimeout(function () {
-if (!works.classList.contains('is-warming')) return;
-works.classList.remove('is-warming');
-works.removeAttribute('aria-hidden');
-if (PAGE !== 'portfolio') { works.innerHTML = ''; works.hidden = true; }
-}, 600);
+if (c && (c.saveData || /(^|-)[23]g$/.test(c.effectiveType || ''))) return;
+window.SITE_RENDER_WORKS('warm');
 }
 function whenIdle(fn) {
 var go = function () {

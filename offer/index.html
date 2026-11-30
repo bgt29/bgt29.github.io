@@ -8,11 +8,11 @@
   <title>Договор-оферта на оказание услуг</title>
   <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/assets/css/style.css?v=dc0763e715">
+  <link rel="stylesheet" href="/assets/css/style.css?v=f0b4330932">
   <script>
 if (/[?&]lang=en\b/.test(location.search)) document.documentElement.lang = 'en';
 </script>
-  <script src="/assets/js/config.js?v=aeab4a7e56"></script>
+  <script src="/assets/js/config.js?v=a718adc408"></script>
   <script src="/assets/js/i18n.js?v=37a0221fe9"></script>
   <script src="/assets/js/theme.js?v=efbee483a3"></script>
   <style>
@@ -74,9 +74,10 @@ html[lang="en"] .l-ru { display: none; }
     </div>
   </div>
   <main class="page doc">
-    <nav class="crumbs" aria-label="Где вы на сайте">
+    <nav class="crumbs crumbs--section" aria-label="Где вы на сайте">
       <a class="crumbs__me" href="/" data-bind="crumbs-home"><img src="/assets/img/avatar.jpg" alt="" width="28" height="28"><span data-bind="crumbs-name">Кирилл Булдаков</span></a>
       <span class="crumbs__sep" aria-hidden="true">›</span><a class="doc__back" href="/services/"><span class="l-ru">Услуги</span><span class="l-en">Services</span></a>
+      <span class="crumbs__end"><span class="crumbs__sep" aria-hidden="true">›</span><span class="crumbs__current" aria-current="page"><span class="l-ru">Оферта</span><span class="l-en">Terms of service</span></span></span>
     </nav>
     <header class="svc-hero svc-hero--compact doc__hero">
       <span class="svc-hero__ic"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></span>
@@ -213,6 +214,7 @@ var en = document.documentElement.lang === 'en', T = window.SITE_T;
 var h = (window.SITE_CONFIG || {}).hero || {};
 var nm = document.querySelector('[data-bind="crumbs-name"]');
 if (nm && T && T(h.name)) nm.textContent = T(h.name);
+if (en && nm) nm.closest('.crumbs').setAttribute('aria-label', 'You are here');
 var home = document.querySelector('[data-bind="crumbs-home"]');
 if (home) home.href = en && window.SITE_HAS_EN ? '/en/' : '/';
 var sw = document.querySelector('[data-bind="lang-switch"]');
@@ -222,7 +224,7 @@ if (sw) { sw.href = '/' + location.pathname.replace(/^\/+/, '') + (en ? '' : '?l
   <script src="/assets/js/tips.js?v=a91302440e"></script>
   <script src="/assets/js/panel.js?v=637d7200e5"></script>
   <script src="/assets/js/eggs.js?v=2e534bb9da"></script>
-  <script src="/assets/js/consent.js?v=5c5f92eaec"></script>
+  <script src="/assets/js/consent.js?v=e6545e0b3b"></script>
   <script src="/assets/js/count.js?v=d44b2b89ce"></script>
   <script src="/assets/js/bg.js?v=30dd5358ed"></script>
 </body>

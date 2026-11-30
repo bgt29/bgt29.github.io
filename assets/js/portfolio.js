@@ -78,14 +78,14 @@ sync();
 });
 }
 window.SITE_SHELVES = initShelves;
-window.SITE_RENDER_WORKS = function () {
+window.SITE_RENDER_WORKS = function (mode) {
 var box = document.querySelector('[data-section="works"]');
 if (!box) return;
 var C = window.SITE_CONFIG || {};
 var P = C.portfolio || {};
 var T = window.SITE_T;
 var U = window.SITE_UTIL;
-if (U.page === 'reviews' || U.page === 'services') return;
+if (mode !== 'warm' && (U.page === 'reviews' || U.page === 'services')) return;
 var esc = U.esc, typo = U.typo;
 var LANG = window.SITE_LANG;
 var PHOTOS = window.SITE_PHOTOS || {};
@@ -145,6 +145,23 @@ return a.i - b.i;
 .map(function (x) { return x.w; });
 function inCat(id) { return items.filter(function (w) { return w.category === id; }); }
 function photosOf(w) { return (LANG === 'en' && PHOTOS[w.id + '-en']) || PHOTOS[w.id] || []; }
+var shelfCoverSizes = '(max-width: 520px) 86vw, 480px';
+if (mode === 'warm') {
+var firstCategory = cats.find(function (c) {
+return inCat(c.id).some(function (w) { return photosOf(w).length; });
+});
+if (!firstCategory) return;
+inCat(firstCategory.id).map(function (w) { return photosOf(w)[0]; }).filter(Boolean).slice(0, 2)
+.forEach(function (cover) {
+var img = new Image();
+img.fetchPriority = 'low';
+img.sizes = shelfCoverSizes;
+img.srcset = cover.thumb + ' ' + cover.tw + 'w, ' + cover.src + ' ' + cover.w + 'w';
+img.src = cover.thumb;
+if (img.decode) img.decode().catch(function () {});
+});
+return;
+}
 function isVideo(p) { return !!(p && p.video); }
 var CAMERA_ICON = '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor"' +
 ' stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="15" rx="3"/>' +
@@ -191,7 +208,7 @@ var ph = photosOf(w), cover = ph[0];
 var lazy = eagerLeft > 0 ? (eagerLeft--, '') : ' loading="lazy"';
 var title = T(w.title), text = String(T(w.text) || '').replace(/\n+/g, ' ');
 var year = when(w.date);
-var sizes = withText ? '(max-width: 520px) 100vw, 260px' : '(max-width: 520px) 86vw, 480px';
+var sizes = withText ? '(max-width: 520px) 100vw, 260px' : shelfCoverSizes;
 return '<a class="work fade" href="' + urlWork(w) + '">' +
 '<span class="work__cover">' +
 (cover
@@ -268,10 +285,10 @@ return '<div class="more more--offer">' +
 (sub ? '<span class="more__sub">' + esc(typo(sub)) + '</span>' : '') +
 '</span>' +
 '<span class="more__btns">' +
-'<a class="more__btn more__btn--tg" href="' + esc(U.askUrl(T(m.url), m.ask)) + '" target="_blank" rel="noopener"' +
+'<a class="more__btn more__btn--tg" data-contact-channel="telegram" href="' + esc(U.askUrl(T(m.url), m.ask)) + '" target="_blank" rel="noopener"' +
 ' aria-label="' + esc((LANG === 'en' ? 'Message me on Telegram: ' : 'Написать в Telegram: ') + title) + '">' +
 U.icon('telegram', 16) + 'Telegram</a>' +
-(VKu ? '<a class="more__btn more__btn--vk" href="' + esc(VKu) + '" target="_blank" rel="noopener"' +
+(VKu ? '<a class="more__btn more__btn--vk" data-contact-channel="vk" href="' + esc(VKu) + '" target="_blank" rel="noopener"' +
 ' aria-label="' + esc((LANG === 'en' ? 'Message me on VK: ' : 'Написать в ВК: ') + title) + '">' +
 U.icon('vk', 16) + (LANG === 'en' ? 'VK' : 'ВК') + '</a>' : '') +
 '</span>' +
@@ -344,17 +361,26 @@ var allLabel = esc(UI.all) + ' <span>' + (total || list.length) + '</span>';
 var cards = list.map(function (w) { return card(w, false); }).join('') + linksOf(cat || id).map(moreCard).join('');
 return shelfRow(id, title, allHref, allLabel, cards, cat ? '' : subLine(id));
 }
-function crumbs(trail) {
+function crumbs(trail, current) {
 var h = C.hero || {};
 var av = U.asset(h.avatar);
-return '<nav class="crumbs fade" aria-label="' + esc(UI.path) + '">' +
+return '<nav class="crumbs' + (current ? ' crumbs--section' : '') + ' fade" aria-label="' + esc(UI.path) + '">' +
 '<a class="crumbs__me" href="' + PRE + '/" aria-label="' + esc(T(h.name)) + '">' +
 (av ? '<img src="' + esc(av) + '" alt="" width="28" height="28">' : '') +
 '<span>' + esc(T(h.name)) + '</span></a>' +
 trail.map(function (c) {
-return '<span class="crumbs__sep" aria-hidden="true">›</span><a href="' + c.href + '">' + esc(c.label) + '</a>';
+return '<span class="crumbs__sep" aria-hidden="true">›</span><a href="' + esc(c.href) + '">' + esc(c.label) + '</a>';
 }).join('') +
+(current ? '<span class="crumbs__end"><span class="crumbs__sep" aria-hidden="true">›</span>' +
+'<span class="crumbs__current" aria-current="page">' + esc(current) + '</span></span>' : '') +
 '</nav>';
+}
+function faqBlock(items) {
+return '<div class="faq fade">' + items.map(function (item) {
+return '<details class="faq__item"><summary class="faq__q"><span>' + esc(typo(T(item.q))) + '</span>' +
+U.icon('arrow', 16, 'faq__mark') + '</summary>' +
+'<p class="faq__a">' + esc(U.svc.keep(typo(T(item.a)))) + '</p></details>';
+}).join('') + '</div>';
 }
 var portfolioName = T(P.title) || UI.portfolio;
 if (U.page === 'portfolio') {
@@ -450,7 +476,10 @@ return s && s.part ? { part: PARTS[s.part] ? s.part : '', name: T(s.name) } : { 
 }).filter(function (s) { return s.name; });
 var stats = (w.stats || []).filter(function (s) { return s && T(s.value); });
 var url = T(w.url);
-var order = orderLink(w.category, 'cta-btn work-page__order');
+var order = SVC_IDS[w.service]
+? '<a class="cta-btn work-page__order" href="' + U.svc.path(w.service) + '">' +
+esc(LANG === 'en' ? 'Order a similar website' : 'Заказать похожий сайт') + U.icon('arrow', 14) + '</a>'
+: orderLink(w.category, 'cta-btn work-page__order');
 var paired = order && url;
 var external = url && url.charAt(0) !== '/';
 var project = url
@@ -459,11 +488,7 @@ var project = url
 esc(T(w.cta) || ctaFor(url, w.category)) + U.icon(paired && external ? 'out' : 'arrow', 16) + '</a>'
 : '';
 var others = inCat(w.category).filter(function (x) { return x.id !== w.id; });
-box.innerHTML = crumbs([
-{ href: urlPortfolio(), label: portfolioName },
-{ href: urlCat(w.category), label: catName[w.category] }
-]) +
-(ph.length
+var media = ph.length
 ? '<div class="gallery fade" style="--r-phone:' + ratio.toFixed(4) + ';--r-wide:' + ratioWide.toFixed(4) + '">' +
 '<div class="gallery__track" tabindex="0">' +
 ph.map(function (p, i) {
@@ -483,7 +508,14 @@ esc(label) + '" width="' + p.w +
 '<span class="gallery__count">1 / ' + ph.length + '</span>'
 : '') +
 '</div>'
-: '') +
+: '';
+var caseSummary = w.caseSummary;
+var caseLabels = LANG === 'en' ? ['The task', 'What we did', 'Result'] : ['Задача', 'Что сделали', 'Результат'];
+box.innerHTML = crumbs([
+{ href: urlPortfolio(), label: portfolioName },
+{ href: urlCat(w.category), label: catName[w.category] }
+]) +
+(caseSummary ? '' : media) +
 '<article class="work-page fade">' +
 '<p class="work-page__meta">' + esc([catName[w.category], when(w.date, true)].filter(Boolean).join(' · ')) + '</p>' +
 '<h1 class="work-page__title">' + esc(typo(title)) + '</h1>' +
@@ -494,10 +526,13 @@ return '<li class="stats__item"><span class="stats__num">' + esc(T(s.value)) + '
 '<span class="stats__label">' + esc(typo(T(s.label) || '')) + '</span></li>';
 }).join('') + '</ul>'
 : '') +
-'<div class="work-page__text">' +
+(caseSummary ? '<dl class="work-page__summary">' + ['task', 'work', 'result'].map(function (key, i) {
+return '<div><dt>' + esc(caseLabels[i]) + '</dt><dd>' + esc(typo(T(caseSummary[key]))) + '</dd></div>';
+}).join('') + '</dl>' : '<div class="work-page__text">' +
 String(T(w.text) || '').split(/\n+/).filter(function (s) { return s.trim(); })
 .map(function (s) { return '<p>' + esc(typo(s.trim())) + '</p>'; }).join('') +
-'</div>' +
+'</div>') +
+(caseSummary ? media : '') +
 (paired ? '' : order) +
 specsBlock(specs) +
 (paired ? '<div class="work-page__actions">' + order + project + '</div>' : '') +
@@ -533,6 +568,9 @@ var lead = String(T(sp.lead) || '').split(/\n+/).filter(function (x) { return x.
 .map(function (x) { return '<p>' + esc(typo(x.trim())) + '</p>'; }).join('');
 var brief = topEstimate ? T(sp.heroLead || sp.short) : '';
 var summary = brief ? '<p>' + esc(typo(brief)) + '</p>' : lead;
+var relatedPages = (sp.relatedServices || []).map(function (id) {
+return pages.find(function (p) { return p.id === id; });
+}).filter(Boolean);
 var hero =
 '<header class="svc-hero fade">' +
 '<span class="svc-hero__ic">' + U.icon(sp.icon || 'check', 28) + '</span>' +
@@ -541,6 +579,13 @@ priceBadge +
 (priceIncludes ? '<p class="svc-price-includes">' + esc(priceIncludes) + '</p>' : '') +
 '<div class="svc-hero__lead">' + summary + '</div>' +
 U.cta(sp.id, null, topEstimate ? 'svc-estimate__go' : '') +
+(sp.workIds && items.some(function (work) { return sp.workIds.indexOf(work.id) >= 0; })
+? '<div class="svc-links svc-hero__related"><a class="svc-links__item" href="#shelf-svc">' +
+esc(LANG === 'en' ? 'View projects' : 'Посмотреть работы') + U.icon('arrow', 15) + '</a></div>' : '') +
+(relatedPages.length ? '<div class="svc-links svc-hero__related">' + relatedPages.map(function (relatedPage) {
+return '<a class="svc-links__item" href="' + S2.path(relatedPage.id) + '">' +
+esc(T(relatedPage.title)) + U.icon('arrow', 15) + '</a>';
+}).join('') + '</div>' : '') +
 '</header>';
 var notes = S2.notes(sp.notes), prices = '';
 if ((sp.prices || []).length) {
@@ -615,14 +660,20 @@ return '<li><span class="svc-feat__ic">' + U.icon(k.icon || 'check', 20) + '</sp
 }).join('') + '</ul></div>';
 }
 if (!topEstimate) html += prices + calc;
-var list = sp.cat ? inCat(sp.cat) : [];
+var list = sp.workIds ? sp.workIds.map(function (id) {
+return items.find(function (work) { return work.id === id; });
+}).filter(Boolean) : (sp.cat ? inCat(sp.cat) : []);
 var chans = [].concat(sp.links || []).reduce(function (all, id) { return all.concat(linksOf(id)); }, []);
 if (list.length) {
-html += shelf('svc', list, UI.works, urlCat(sp.cat), list.length, sp.cat);
+html += shelf('svc', list, UI.works, sp.cat ? urlCat(sp.cat) : '', list.length, sp.cat || 'svc');
 var inRow = linksOf(sp.cat);
 chans = chans.filter(function (m) { return inRow.indexOf(m) < 0; });
 }
-if (chans.length) html += head(list.length ? UI.where : UI.works) + chans.map(moreBanner).join('');
+if (chans.length) {
+html += head(list.length ? UI.where : UI.works) +
+(T(sp.workRole) ? '<p class="svc-work-role fade">' + esc(typo(T(sp.workRole))) + '</p>' : '') +
+chans.map(moreBanner).join('');
+}
 var R = C.reviews || {}, revs = [];
 if (sp.reviews && R.enabled !== false) {
 var re = new RegExp(sp.reviews, 'i');
@@ -643,14 +694,10 @@ var related = useful.slice(0, 3).map(function (a) { return U.artCard(a, true); }
 html += shelfRow('useful', ART_UI.useful, PRE + '/articles/', esc(ART_UI.all), related);
 }
 if ((sp.faq || []).length) {
-html += head(UI.faq) + '<div class="faq fade">' + sp.faq.map(function (q) {
-return '<details class="faq__item"><summary class="faq__q"><span>' + esc(typo(T(q.q))) + '</span>' +
-U.icon('arrow', 16, 'faq__mark') + '</summary>' +
-'<p class="faq__a">' + esc(S2.keep(typo(T(q.a)))) + '</p></details>';
-}).join('') + '</div>';
+html += head(UI.faq) + faqBlock(sp.faq);
 }
 html += S2.order(sp.ask);
-var rest = pages.filter(function (x) { return x.id !== sp.id && x.listed !== false && choices.indexOf(x) < 0; });
+var rest = pages.filter(function (x) { return x.id !== sp.id && x.listed !== false && choices.indexOf(x) < 0 && relatedPages.indexOf(x) < 0; });
 if (rest.length) {
 html += head(UI.otherSvc) + '<div class="svc-links fade">' + rest.map(function (x) {
 return '<a class="svc-links__item" href="' + S2.path(x.id) + '">' + U.icon(x.icon || 'check', 18) +
@@ -661,32 +708,47 @@ box.innerHTML = html + S2.seller();
 }
 if (U.page === 'contacts' && C.contacts) {
 var contact = C.contacts;
+var contactTitle = T(contact.title);
 var contactPlace = [T(contact.city), T(contact.region)].filter(Boolean).join(', ');
+var serviceConfig = C.services || {};
 var mail = (C.links || []).find(function (link) { return link && /^mailto:/i.test(T(link.url)); });
-box.innerHTML = crumbs([]) +
+box.innerHTML = crumbs([], contactTitle) +
 '<header class="svc-hero svc-hero--compact fade">' +
 '<span class="svc-hero__ic">' + U.icon('pin', 28) + '</span>' +
-'<h1 class="svc-hero__title">' + esc(T(contact.title)) + '</h1>' +
+'<h1 class="svc-hero__title">' + esc(contactTitle) + '</h1>' +
 '<div class="svc-hero__lead"><p>' + esc(contactPlace) + '</p>' +
-'<p>' + esc(typo(T((C.services || {}).order))) + '</p></div>' +
-U.cta((C.services || {}).ask) +
+'<p>' + esc(typo(T(serviceConfig.order))) + '</p></div>' +
+U.cta(serviceConfig.ask) +
+(mail ? '<div class="svc-links contact-links"><a class="contact-text-link" data-contact-channel="email" href="' + esc(T(mail.url)) + '">' +
+U.icon('email', 16) + '<span>' + esc(T(mail.handle) || T(mail.label)) + '</span></a></div>' : '') +
 '</header>' +
 '<div class="svc-feats contact-areas">' + contact.areas.map(function (area) {
 return '<section class="svc-feat fade"><span class="svc-feat__ic">' + U.icon(area.icon, 22) + '</span>' +
 '<h2 class="svc-feat__title">' + esc(T(area.title)) + '</h2>' +
-'<p class="svc-feat__text">' + esc(typo(T(area.text))) + '</p></section>';
+'<p class="svc-feat__text">' + esc(typo(T(area.text))) + '</p>' +
+(area.showMapLink && contact.mapUrl
+? '<a class="contact-text-link" href="' + esc(contact.mapUrl) + '" target="_blank" rel="noopener">' +
+U.icon('out', 16) + '<span>' + esc(LANG === 'en' ? 'Open in 2GIS' : 'Открыть в 2ГИС') + '</span></a>'
+: '') + '</section>';
 }).join('') + '</div>' +
-'<div class="svc-links contact-links fade">' +
-'<a class="svc-links__item" href="' + PRE + '/services/">' + U.icon('arrow', 18) +
-esc(LANG === 'en' ? 'Services and prices' : 'Услуги и цены') + '</a>' +
-(mail ? '<a class="svc-links__item" href="' + esc(T(mail.url)) + '">' + U.icon('email', 18) +
-esc(T(mail.label)) + '</a>' : '') +
-(contact.mapUrl ? '<a class="svc-links__item" href="' + esc(contact.mapUrl) + '" target="_blank" rel="noopener">' +
-U.icon('out', 18) + esc(LANG === 'en' ? '2GIS listing' : 'Карточка в 2ГИС') + '</a>' : '') +
-'</div>';
+'<div class="svc-head fade"><h2 class="links__group">' +
+esc(LANG === 'en' ? 'What to include in your first message' : 'Что написать в первом сообщении') + '</h2>' +
+(Object.keys(SVC_IDS).length ? '<a class="shelf__all" href="' + PRE + '/services/">' +
+esc(LANG === 'en' ? 'All services' : 'Все услуги') + U.icon('arrow', 15) + '</a>' : '') + '</div>' +
+'<div class="svc-feats contact-topics">' + contact.topics.map(function (topic) {
+var links = topic.services.filter(function (item) { return SVC_IDS[item.id]; }).map(function (item) {
+return '<a href="' + U.svc.path(item.id) + '">' + esc(T(item.label)) + U.icon('arrow', 14) + '</a>';
+}).join('');
+return '<section class="svc-feat fade"><span class="svc-feat__ic">' + U.icon(topic.icon, 22) + '</span>' +
+'<h3 class="svc-feat__title">' + esc(T(topic.title)) + '</h3>' +
+'<p class="svc-feat__text">' + esc(typo(T(topic.text))) + '</p>' +
+(links ? '<div class="contact-topics__links">' + links + '</div>' : '') + '</section>';
+}).join('') + '</div>' +
+'<h2 class="links__group fade">' + esc(UI.faq) + '</h2>' + faqBlock(contact.faq);
 }
 if (U.page === 'site') {
 var SI = C.siteInfo || {};
+var siteTitle = T(SI.title) || UI.aboutSite;
 var h2 = function (t) { return '<h2 class="links__group fade">' + esc(t) + '</h2>'; };
 var tiles = function (list) {
 return '<div class="svc-feats">' + list.map(function (f) {
@@ -698,10 +760,10 @@ return href ? '<a class="svc-feat svc-feat--link fade" href="' + esc(href) + '">
 : '<div class="svc-feat fade">' + inner + '</div>';
 }).join('') + '</div>';
 };
-var sh = crumbs([]) +
+var sh = crumbs([], siteTitle) +
 '<header class="svc-hero svc-hero--compact fade">' +
 '<span class="svc-hero__ic">' + U.icon('code', 28) + '</span>' +
-'<h1 class="svc-hero__title">' + esc(typo(T(SI.title) || UI.aboutSite)) + '</h1>' +
+'<h1 class="svc-hero__title">' + esc(typo(siteTitle)) + '</h1>' +
 (T(SI.lead) ? '<div class="svc-hero__lead"><p>' + esc(typo(T(SI.lead))) + '</p></div>' : '') +
 '</header>';
 if ((SI.features || []).length) sh += h2(UI.siteFeatures) + tiles(SI.features);
@@ -727,10 +789,11 @@ box.innerHTML = sh;
 }
 if (U.page === 'articles') {
 var AR = C.articles || {};
-box.innerHTML = crumbs([]) +
+var articlesTitle = T(AR.title) || ART_UI.title;
+box.innerHTML = crumbs([], articlesTitle) +
 '<header class="svc-hero svc-hero--compact fade">' +
 '<span class="svc-hero__ic">' + U.icon('article', 28) + '</span>' +
-'<h1 class="svc-hero__title">' + esc(typo(T(AR.title) || ART_UI.title)) + '</h1>' +
+'<h1 class="svc-hero__title">' + esc(typo(articlesTitle)) + '</h1>' +
 (T(AR.lead) ? '<div class="svc-hero__lead"><p>' + esc(typo(T(AR.lead))) + '</p></div>' : '') +
 '</header>' +
 (articles().length ? '<div class="art-grid art-grid--list">' + articles().map(artCard).join('') + '</div>'
@@ -815,6 +878,7 @@ var digits = function (n) { return EN ? n.toLocaleString('en-US') : n.toLocaleSt
 function show(n, changed) {
 var low = K.min && n < K.min;
 if (low) n = K.min;
+range.setAttribute('aria-valuetext', fmt(Math.min(hi, n)));
 var price = n <= K.threshold ? K.fixed : Math.round(n * K.percent / 100);
 out.textContent = fmt(price);
 note.textContent = T(low && K.minNote ? K.minNote : n <= K.threshold ? K.fixedNote : K.percentNote);
