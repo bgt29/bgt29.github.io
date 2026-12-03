@@ -1277,6 +1277,37 @@ background: color-mix(in srgb, var(--tint) 55%, transparent);
 .svc--order { padding: 16px 16px 18px; }
 }
 .svc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
+.svc-links.svc-jumps {
+display: grid;
+gap: 0;
+margin: 8px 6px 0;
+}
+.svc-jumps .svc-links__item {
+justify-content: space-between;
+min-height: 34px;
+padding: 3px 2px;
+border: 0;
+border-bottom: 1px solid var(--stroke);
+border-radius: 0;
+background: none;
+font-size: calc(14px * var(--fs-k, 1));
+font-weight: 550;
+}
+.svc-jumps .svc-links__item::after {
+content: "↓" / "";
+color: var(--text-dim);
+}
+.svc-jumps a:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+body[data-page="services"] .svc-jumps + .svc-group .links__group { margin-top: 18px; }
+@media (min-width: 740px) {
+.svc-links.svc-jumps { display: flex; gap: 24px; border-bottom: 1px solid var(--stroke); }
+.svc-jumps .svc-links__item { gap: 8px; border-bottom: 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+html:has(body[data-page="services"]) { scroll-behavior: smooth; }
+}
+.svc-group[id], #prices { scroll-margin-block-start: 16px; }
+.svc-price-jump { color: var(--text); font-weight: 600; text-decoration: underline; text-underline-offset: .2em; }
 .svc-group .svc-grid > .svc-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .svc-card {
 position: relative; display: flex; align-items: stretch; gap: 16px;

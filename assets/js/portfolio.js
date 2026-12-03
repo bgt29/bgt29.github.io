@@ -100,7 +100,7 @@ empty: 'Работы скоро появятся.', soon: 'Скоро здесь
 services: 'Услуги', includes: 'Что входит', steps: 'Как проходит', prices: 'Цены',
 terms: 'Условия', works: 'Работы', where: 'Где посмотреть', reviews: 'Отзывы',
 allReviews: 'Все отзывы', faq: 'Частые вопросы', otherSvc: 'Другие услуги',
-write: 'Написать в Telegram', order: 'Цены и как заказать',
+order: 'Цены и как заказать',
 aboutSite: 'О сайте', siteFeatures: 'Что умеет', siteControls: 'Управление',
 siteEggs: 'Пасхалки', siteTech: 'Как сделан',
 months: ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль',
@@ -114,7 +114,7 @@ empty: 'Work coming soon.', soon: 'Work coming soon',
 services: 'Services', includes: 'What’s included', steps: 'How it works', prices: 'Prices',
 terms: 'Terms', works: 'Work', where: 'Where to see it', reviews: 'Reviews',
 allReviews: 'All reviews', faq: 'Questions', otherSvc: 'Other services',
-write: 'Message me on Telegram', order: 'Prices and how to order',
+order: 'Prices and how to order',
 aboutSite: 'About this site', siteFeatures: 'Features', siteControls: 'Controls',
 siteEggs: 'Easter eggs', siteTech: 'How it’s built',
 months: ['January', 'February', 'March', 'April', 'May', 'June', 'July',
@@ -358,7 +358,7 @@ arrow('prev', UI.prev, 'shelf__nav') + arrow('next', UI.next, 'shelf__nav') +
 }
 function shelf(id, list, title, allHref, total, cat) {
 var allLabel = esc(UI.all) + ' <span>' + (total || list.length) + '</span>';
-var cards = list.map(function (w) { return card(w, false); }).join('') + linksOf(cat || id).map(moreCard).join('');
+var cards = list.map(function (w) { return card(w, false); }).join('') + (id === 'more' ? '' : linksOf(cat || id).map(moreCard).join(''));
 return shelfRow(id, title, allHref, allLabel, cards, cat ? '' : subLine(id));
 }
 function crumbs(trail, current) {
@@ -480,6 +480,9 @@ var order = SVC_IDS[w.service]
 ? '<a class="cta-btn work-page__order" href="' + U.svc.path(w.service) + '">' +
 esc(LANG === 'en' ? 'Order a similar website' : 'Заказать похожий сайт') + U.icon('arrow', 14) + '</a>'
 : orderLink(w.category, 'cta-btn work-page__order');
+var related = (C.services && C.services.pages || []).find(function (page) { return page.id === w.relatedService; });
+var serviceLink = related ? '<a class="svc-links__item" href="' + U.svc.path(related.id) + '">' +
+esc(T(related.title)) + U.icon('arrow', 15) + '</a>' : '';
 var paired = order && url;
 var external = url && url.charAt(0) !== '/';
 var project = url
@@ -535,9 +538,9 @@ String(T(w.text) || '').split(/\n+/).filter(function (s) { return s.trim(); })
 (caseSummary ? media : '') +
 (paired ? '' : order) +
 specsBlock(specs) +
-(paired ? '<div class="work-page__actions">' + order + project + '</div>' : '') +
+(paired ? '<div class="work-page__actions">' + order + project + serviceLink + '</div>' : '') +
 reviewBlock(w.review) +
-(paired ? '' : project) +
+(paired ? '' : project + serviceLink) +
 (catMore[w.category] || []).map(moreBanner).join('') +
 '</article>' +
 (others.length
@@ -560,6 +563,13 @@ var priceBadge = '<p class="svc-hero__price' + (price ? '' : ' svc-hero__price--
 if (priceNote) {
 priceBadge = '<div class="svc-hero__pricing">' + priceBadge +
 '<p class="svc-hero__price svc-hero__price--note">' + esc(priceNote) + '</p></div>';
+}
+var rates = S2.shortRates(sp);
+if (rates.length) {
+priceBadge = '<div class="svc-hero__pricing">' + rates.map(function (rate, i) {
+return '<span class="svc-hero__price' + (i ? ' svc-hero__price--note' : '') + '">' + esc(rate) + '</span>';
+}).join('') + '<a class="svc-price-jump" href="#prices">' +
+esc(LANG === 'en' ? 'All prices' : 'Все цены') + '</a></div>';
 }
 var K = sp.calc;
 var hasCalc = K && K.fixed && K.threshold;
@@ -589,7 +599,7 @@ esc(T(relatedPage.title)) + U.icon('arrow', 15) + '</a>';
 '</header>';
 var notes = S2.notes(sp.notes), prices = '';
 if ((sp.prices || []).length) {
-prices = head(UI.prices) + '<div class="svc fade"><ul class="svc__list">' + S2.rows(sp.prices) + '</ul>' +
+prices = '<h2 id="prices" class="links__group fade">' + esc(UI.prices) + '</h2>' + '<div class="svc fade"><ul class="svc__list">' + S2.rows(sp.prices) + '</ul>' +
 (notes ? '<div class="svc__foot">' + notes + '</div>' : '') + '</div>';
 } else if (notes) {
 prices = head(UI.terms) + '<div class="svc fade"><div class="svc__foot svc__foot--only">' + notes + '</div></div>';

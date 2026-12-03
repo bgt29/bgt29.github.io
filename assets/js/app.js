@@ -39,13 +39,13 @@ copyNick: 'Скопировать ник', nickCopied: 'Ник скопиров�
 policy: 'Конфиденциальность и куки',
 bug: 'Нашли ошибку? Напишите мне', bugDraft: 'Нашёл ошибку на странице ',
 bugTo: 'Нашли ошибку? Напишите в', bugOr: 'или',
-reviews: 'Отзывы', reviewsAll: 'Все отзывы', reviewsMore: 'Все отзывы', path: 'Где вы на сайте',
+reviews: 'Отзывы', reviewsAll: 'Все отзывы', reviewsMore: 'Отзывы на сайте',
 reviewCase: 'К работе', reviewProjects: 'Проекты', reviewsCount: function (n) {
 var k = n % 10, h = n % 100;
 return n + (k === 1 && h !== 11 ? ' отзыв' : k >= 2 && k <= 4 && (h < 12 || h > 14) ? ' отзыва' : ' отзывов');
 },
 tabLinks: 'Ссылки', tabWorks: 'Портфолио', tabs: 'Разделы сайта', qr: 'QR-код сайта', aboutSite: 'О сайте',
-services: 'Услуги', servicesHeading: 'Услуги и цены', deal: 'по договорённости', works: 'Работы', order: 'Как заказать',
+services: 'Услуги', servicesHeading: 'Услуги и цены', deal: 'по договорённости', order: 'Как заказать',
 write: 'Написать в Telegram', writeVk: 'Написать в ВК', seller: 'Исполнитель', inn: 'ИНН', offer: 'Договор-оферта',
 other: { code: 'EN', lang: 'en', title: 'English version' } },
 en: { page: 'Personal page', links: 'My links', now: 'Now',
@@ -54,10 +54,10 @@ copyNick: 'Copy username', nickCopied: 'Username copied',
 policy: 'Privacy & cookies',
 bug: 'Found a bug? Let me know', bugDraft: 'Found a bug on the page ',
 bugTo: 'Found a bug? Message me on', bugOr: 'or',
-reviews: 'Reviews', reviewsAll: 'All reviews', reviewsMore: 'All reviews', path: 'You are here',
+reviews: 'Reviews', reviewsAll: 'All reviews', reviewsMore: 'Reviews on this site',
 reviewCase: 'See the work', reviewProjects: 'Projects', reviewsCount: function (n) { return n + (n === 1 ? ' review' : ' reviews'); },
 tabLinks: 'Links', tabWorks: 'Portfolio', tabs: 'Site sections', qr: 'QR code of the site', aboutSite: 'About this site',
-services: 'Services', servicesHeading: 'Services and prices', deal: 'by agreement', works: 'Works', order: 'How to order',
+services: 'Services', servicesHeading: 'Services and prices', deal: 'by agreement', order: 'How to order',
 write: 'Message me on Telegram', writeVk: 'Message me on VK', seller: 'Contractor', inn: 'TIN', offer: 'Public offer (in Russian)',
 other: { code: 'RU', lang: 'ru', title: 'Русская версия' } }
 }[LANG];
@@ -656,6 +656,10 @@ function svcPrice(p) {
 var price = T(p.price), label = T(p.priceLabel);
 return price ? keepNum(label ? label + ' ' + price : price) : '';
 }
+function shortRates(p) {
+return (p.prices || []).filter(function (row) { return T(row.shortLabel) && T(row.price); })
+.map(function (row) { return keepNum(T(row.shortLabel) + ' ' + T(row.price)); });
+}
 function sellerName() {
 var h = C.hero || {}, parts = String(T(h.name) || '').trim().split(/\s+/), pat = T(h.patronymic);
 return parts.length === 2 ? parts[1] + ' ' + parts[0] + (pat ? ' ' + pat : '') : parts.join(' ');
@@ -752,6 +756,11 @@ return '<p class="svc__seller fade">' + esc(UI.seller) + ': ' + esc(who) +
 }
 function svcCard(p) {
 var price = svcPrice(p), note = keepNum(T(p.priceNote)), includes = T(p.priceIncludes);
+if (p.showCatalogRates) {
+var rates = shortRates(p);
+price = rates[0] || price;
+note = rates.slice(1).join(' · ') || note;
+}
 return '<a class="svc-card fade" href="' + svcPath(p.id) + '">' +
 '<span class="svc-card__ic">' + icon(p.icon || 'check', 24) + '</span>' +
 '<span class="svc-card__body"><span class="svc-card__title">' + esc(typo(T(p.title))) + '</span>' +
@@ -766,13 +775,19 @@ var box = document.querySelector('[data-section="services"]');
 if (!box || !HAS_SERVICES) return;
 var sections = C.services.sections || [];
 var sectionIds = sections.map(function (s) { return s.id; });
+var jumps = [];
 var groups = sections.map(function (s) {
 var cards = SVC_PAGES.filter(function (p) { return p.section === s.id; }).map(svcCard).join('');
-return cards ? '<section class="svc-group"><h2 class="links__group fade">' + esc(T(s.title)) +
-'</h2><div class="svc-grid">' + cards + '</div></section>' : '';
+if (!cards) return '';
+var id = 'services-' + esc(s.id);
+jumps.push('<a class="svc-links__item" href="#' + id + '">' + esc(T(s.nav) || T(s.title)) + '</a>');
+return '<section id="' + id + '" class="svc-group"><h2 class="links__group fade">' + esc(T(s.title)) +
+'</h2><div class="svc-grid">' + cards + '</div></section>';
 }).join('');
 var rest = SVC_PAGES.filter(function (p) { return sectionIds.indexOf(p.section) < 0; }).map(svcCard).join('');
-box.innerHTML = svcBadges() +
+var nav = jumps.length > 1 ? '<nav class="svc-links svc-jumps" aria-label="' +
+esc(LANG === 'en' ? 'Service categories' : 'Разделы услуг') + '">' + jumps.join('') + '</nav>' : '';
+box.innerHTML = svcBadges() + nav +
 groups + '<div class="svc-grid">' + rest + svcExtra() + '</div>' +
 svcOrder() + svcSeller();
 box.hidden = false;
@@ -948,13 +963,40 @@ if (pathFor(LANG, p) === pathname) return p;
 }
 return null;
 }
-function titleFor(page) {
-var name = T((C.hero || {}).name);
-if (page === 'home') return T((C.meta || {}).title) || name || UI.page;
-var label = page === 'portfolio' ? (T(P.title) || UI.tabWorks)
-: page === 'services' ? (T((C.services || {}).seoTitle) || T((C.services || {}).title) || UI.services)
-: (T((C.reviews || {}).title) || UI.reviews);
-return label + ' — ' + name;
+var tabMeta, tabSchemas, schemaRequest;
+function showTabSchema(data, page) {
+if (document.head.querySelector('script[data-tab-meta]')) return;
+if (tabSchemas) {
+if (!tabSchemas[page]) return;
+var node = document.createElement('script');
+node.type = 'application/ld+json';
+node.setAttribute('data-tab-meta', '');
+node.textContent = tabSchemas[page];
+data.before(node);
+} else if (!schemaRequest) {
+schemaRequest = fetch(data.dataset.schema).then(function (res) {
+if (!res.ok) throw new Error('schema ' + res.status);
+return res.json();
+}).then(function (schemas) {
+tabSchemas = schemas;
+showTabSchema(data, PAGE);
+}).catch(function () { schemaRequest = null; });
+}
+}
+function showTabMeta(previous, page) {
+var data = document.getElementById('tab-metadata');
+if (!data) return;
+if (!tabMeta) tabMeta = JSON.parse(data.textContent);
+var current = document.head.querySelectorAll('[data-tab-meta]');
+if (!tabMeta[previous]) {
+tabMeta[previous] = Array.prototype.map.call(current, function (el) { return el.outerHTML; }).join('');
+}
+if (!tabMeta[page]) return;
+var next = document.createElement('template');
+next.innerHTML = tabMeta[page];
+current.forEach(function (el) { el.remove(); });
+data.before(next.content);
+showTabSchema(data, page);
 }
 function movePill() {
 var nav = slot('tabs'), pill = nav && nav.querySelector('.tabs__pill');
@@ -967,6 +1009,7 @@ clearTimeout(movePill.t);
 movePill.t = setTimeout(function () { nav.classList.remove('is-sliding'); }, 180);
 }
 function showPage(page) {
+showTabMeta(PAGE, page);
 PAGE = page;
 if (page === 'home') B.removeAttribute('data-page'); else B.setAttribute('data-page', page);
 if (window.SITE_UTIL) window.SITE_UTIL.page = page;
@@ -993,7 +1036,6 @@ renderNow();
 renderReviews();
 } else {
 clearHomeBlocks();
-document.title = titleFor(page);
 if (page === 'reviews') renderReviews();
 if (page === 'services') renderServices();
 if (page === 'portfolio' && window.SITE_RENDER_WORKS) window.SITE_RENDER_WORKS();
@@ -1272,7 +1314,7 @@ window.SITE_UTIL = { esc: esc, typo: typo, asset: asset, icon: icon, brand: BRAN
 articles: artItems, artCard: artCard,
 page: PAGE, cat: CAT, work: WORK, svcId: SVC, art: ART,
 svc: { rows: svcRows, notes: svcNotes, order: svcOrder, seller: svcSeller, card: svcCard,
-path: svcPath, keep: keepNum, price: svcPrice, review: reviewCard, deal: UI.deal } };
+path: svcPath, keep: keepNum, price: svcPrice, shortRates: shortRates, review: reviewCard, deal: UI.deal } };
 if (PAGE !== 'home' && window.SITE_RENDER_WORKS) window.SITE_RENDER_WORKS();
 initFade();
 initSwitch();
