@@ -96,9 +96,21 @@ var uShade = gl.getUniformLocation(prog, 'u_shade');
 var uSpot = gl.getUniformLocation(prog, 'u_spot');
 var uShadeCol = gl.getUniformLocation(prog, 'u_shadeCol');
 var SCALE = 0.4;
+var boxWidth = glow.clientWidth, boxHeight = glow.clientHeight;
+if (window.ResizeObserver) {
+new ResizeObserver(function (entries) {
+boxWidth = entries[0].contentRect.width;
+boxHeight = entries[0].contentRect.height;
+}).observe(glow);
+} else {
+window.addEventListener('resize', function () {
+boxWidth = glow.clientWidth;
+boxHeight = glow.clientHeight;
+});
+}
 function resize() {
-var w = Math.max(64, Math.round(innerWidth * SCALE));
-var h = Math.max(64, Math.round(innerHeight * SCALE));
+var w = Math.max(64, Math.round(boxWidth * SCALE));
+var h = Math.max(64, Math.round(boxHeight * SCALE));
 if (canvas.width !== w || canvas.height !== h) {
 canvas.width = w; canvas.height = h;
 gl.viewport(0, 0, w, h);
