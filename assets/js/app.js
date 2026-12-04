@@ -336,7 +336,7 @@ return String(b.date || '').localeCompare(String(a.date || ''));
 });
 var photos = window.SITE_PHOTOS || {};
 var covers = items.map(function (w) {
-return ((LANG === 'en' && photos[w.id + '-en']) || photos[w.id] || [])[0];
+return window.SITE_GALLERY(w, LANG, photos)[0];
 }).filter(Boolean).slice(0, 3);
 var cats = (P.categories || []).filter(function (c) {
 var more = [].concat((c && c.more) || []).some(function (m) { return m && (T(m.url) || m.links); });
@@ -391,7 +391,7 @@ return a && /^[a-z0-9][a-z0-9-]*$/.test(a.id || '') && (LANG !== 'en' || artHasE
 }).slice().sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); });
 }
 function artCard(a, compact) {
-var p = ((window.SITE_PHOTOS || {})[a.id] || [])[0];
+var p = window.SITE_GALLERY(a, LANG, window.SITE_PHOTOS || {})[0];
 var cls = compact ? 'work' : 'art-card', description = compact ? '' : T(a.description);
 var dateCls = compact ? 'work__meta' : 'art-card__date';
 return '<a class="' + cls + ' fade" href="' + (LANG === 'en' ? '/en' : '') + '/articles/' + esc(a.id) + '/">' +

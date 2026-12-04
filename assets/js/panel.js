@@ -7,10 +7,10 @@ var tr = window.SITE_T || function (v) { return v && typeof v === 'object' ? (v.
 var UI = window.SITE_LANG === 'en'
 ? { button: 'Appearance', title: 'Brightness', accent: 'Accent color', custom: 'Custom',
 hue: 'Hue', sat: 'Saturation', hex: 'Color code', base: 'Default color', scale: 'Scale',
-reset: 'Reset appearance', lang: 'Language', buttonLang: 'Appearance and language' }
+seasons: 'Seasonal decorations', seasonError: 'Could not load decorations. Try again.', reset: 'Reset appearance', lang: 'Language', buttonLang: 'Appearance and language' }
 : { button: 'Оформление', title: 'Яркость темы', accent: 'Акцентный цвет', custom: 'Другое',
 hue: 'Оттенок', sat: 'Насыщенность', hex: 'Код цвета', base: 'Базовый цвет', scale: 'Масштаб',
-reset: 'Сбросить оформление', lang: 'Язык', buttonLang: 'Оформление и язык' };
+seasons: 'Сезонные украшения', seasonError: 'Не удалось загрузить украшения. Попробуйте ещё раз.', reset: 'Сбросить оформление', lang: 'Язык', buttonLang: 'Оформление и язык' };
 var btn = document.querySelector('.theme-toggle');
 var panel = document.querySelector('[data-section="panel"]');
 if (!T || !btn || !panel) return;
@@ -230,6 +230,151 @@ d.classList.toggle('is-on', k === i);
 });
 }
 var resetBtn = null;
+var seasonalKey = 'site-seasonal';
+var modeKey = 'site-seasonal-mode';
+var seasonSwitch = document.createElement('input');
+seasonSwitch.type = 'checkbox';
+seasonSwitch.setAttribute('role', 'switch');
+var seasonRow = document.createElement('label');
+seasonRow.className = 'panel__season';
+seasonRow.append(document.createTextNode(UI.seasons), seasonSwitch);
+var languageRow = panel.querySelector('.panel__lang');
+panel.insertBefore(seasonRow, languageRow ? languageRow.nextSibling : panel.firstChild);
+var seasonStatus = document.createElement('span');
+var modeRow = document.createElement('details');
+var modeSummary = document.createElement('summary');
+var modeValue = document.createElement('span');
+var modeChoices = document.createElement('div');
+var modeIds = ['auto', 'winter', 'spring', 'summer', 'autumn'];
+var english = window.SITE_LANG === 'en';
+var modeTitle = english ? 'Season' : 'Сезон';
+var modeLabels = english ? ['Calendar', 'Winter', 'Spring', 'Summer', 'Autumn']
+: ['По календарю', 'Зима', 'Весна', 'Лето', 'Осень'];
+var selectedMode = 'auto';
+modeRow.className = 'panel__season-mode';
+modeValue.className = 'panel__season-value';
+modeSummary.append(document.createTextNode(modeTitle), modeValue);
+modeChoices.className = 'panel__season-choices';
+modeChoices.setAttribute('role', 'radiogroup');
+modeChoices.setAttribute('aria-label', modeTitle);
+var modeInputs = modeIds.map(function (id, i) {
+var option = document.createElement('label');
+var radio = document.createElement('input');
+radio.type = 'radio';
+radio.name = 'site-season-choice';
+radio.value = id;
+option.append(radio, document.createTextNode(modeLabels[i]));
+modeChoices.appendChild(option);
+return radio;
+});
+modeRow.append(modeSummary, modeChoices);
+var modeSlot = document.createElement('div');
+modeSlot.className = 'panel__season-slot';
+var modeClip = document.createElement('div');
+modeClip.appendChild(modeRow);
+modeSlot.appendChild(modeClip);
+seasonStatus.className = 'panel__season-status';
+seasonStatus.setAttribute('role', 'status');
+seasonRow.after(modeSlot, seasonStatus);
+var seasonLoader = null, stopSeason = null, mountedMode = null;
+function selectMode(id) {
+var i = modeIds.indexOf(id);
+if (i < 0) i = 0;
+selectedMode = modeIds[i];
+modeInputs[i].checked = true;
+modeValue.textContent = modeLabels[i];
+}
+function readMode() {
+var value;
+try { value = localStorage.getItem(modeKey); } catch (_) {}
+selectMode(value);
+}
+function saveMode() {
+try {
+if (selectedMode === 'auto') localStorage.removeItem(modeKey);
+else localStorage.setItem(modeKey, selectedMode);
+} catch (_) {}
+}
+function storedSeason() {
+try { return localStorage.getItem(seasonalKey) === '1'; } catch (_) { return false; }
+}
+function setSeason(on, save) {
+seasonSwitch.checked = on;
+if (!on) modeRow.open = false;
+if (!on && modeSlot.contains(document.activeElement)) seasonSwitch.focus({ preventScroll: true });
+modeSlot.inert = !on;
+modeSlot.classList.toggle('is-visible', on);
+seasonStatus.textContent = '';
+if (save) {
+try {
+if (on) localStorage.setItem(seasonalKey, '1');
+else localStorage.removeItem(seasonalKey);
+} catch (_) {}
+}
+syncReset();
+if (!on) {
+if (stopSeason) stopSeason();
+stopSeason = null;
+return;
+}
+if (window.SITE_SEASONS) {
+if (!stopSeason || mountedMode !== selectedMode) {
+if (stopSeason) stopSeason();
+mountedMode = selectedMode;
+stopSeason = window.SITE_SEASONS(mountedMode);
+}
+} else if (!seasonLoader) {
+seasonLoader = document.createElement('script');
+seasonLoader.src = '/assets/js/seasonal.js';
+seasonLoader.onload = function () {
+if (seasonSwitch.checked && window.SITE_SEASONS) setSeason(true, false);
+};
+seasonLoader.onerror = function () {
+seasonLoader.remove();
+seasonLoader = null;
+if (seasonSwitch.checked) {
+setSeason(false, true);
+seasonStatus.textContent = UI.seasonError;
+}
+};
+document.head.appendChild(seasonLoader);
+}
+}
+seasonSwitch.addEventListener('change', function () { setSeason(seasonSwitch.checked, true); });
+modeChoices.addEventListener('change', function (event) {
+selectMode(event.target.value);
+saveMode();
+setSeason(seasonSwitch.checked, false);
+});
+function dismissModes() {
+modeRow.open = false;
+modeSummary.focus({ preventScroll: true });
+}
+modeChoices.addEventListener('click', function (event) {
+if (event.detail > 0 && event.target.closest('label')) {
+queueMicrotask(function () { if (modeRow.open) dismissModes(); });
+}
+});
+modeRow.addEventListener('keydown', function (event) {
+if (modeRow.open && (event.key === 'Escape' ||
+(event.key === 'Enter' && modeChoices.contains(event.target)))) {
+event.preventDefault();
+event.stopPropagation();
+dismissModes();
+}
+});
+modeRow.addEventListener('focusout', function (event) {
+if (event.relatedTarget && !modeRow.contains(event.relatedTarget)) modeRow.open = false;
+});
+panel.addEventListener('click', function (event) {
+if (!modeRow.contains(event.target)) modeRow.open = false;
+});
+window.addEventListener('storage', function (event) {
+if (event.key === modeKey || event.key === null) readMode();
+if (event.key === seasonalKey || event.key === modeKey || event.key === null) setSeason(storedSeason(), false);
+});
+readMode();
+setSeason(storedSeason(), false);
 function buildReset() {
 if (!T.reset) return;
 panel.insertAdjacentHTML('beforeend',
@@ -241,6 +386,9 @@ resetBtn = panel.querySelector('.panel__reset');
 resetBtn.addEventListener('click', function () {
 var c = center(resetBtn);
 morph(c[0], c[1], function () {
+selectMode('auto');
+saveMode();
+setSeason(false, true);
 T.reset();
 if (T.resetScale) T.resetScale();
 if (document.documentElement.classList.contains('rgb') && window.SITE_EGGS) window.SITE_EGGS.rgb();
@@ -253,7 +401,7 @@ syncScale();
 function syncReset() {
 if (!resetBtn) return;
 var scaled = T.scale && T.scales && T.scales[T.scale()] !== 1;
-resetBtn.disabled = !(T.state.touched || scaled || document.documentElement.classList.contains('rgb'));
+resetBtn.disabled = !(seasonSwitch.checked || selectedMode !== 'auto' || T.state.touched || scaled || document.documentElement.classList.contains('rgb'));
 }
 function refresh() {
 syncLevel();
@@ -333,6 +481,7 @@ if (now) now.classList.add('just-on');
 var isOpen = false, tOpen = 0, tClose = 0;
 function open(yes) {
 isOpen = yes;
+if (!yes) modeRow.open = false;
 clearTimeout(tOpen); clearTimeout(tClose);
 if (yes) {
 syncLang();

@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="114" viewBox="0 0 300 114" fill="none">
+  <defs>
+    <radialGradient id="halo"><stop stop-color="#ffcc74" stop-opacity=".58"/><stop offset=".5" stop-color="#ffb85e" stop-opacity=".15"/><stop offset="1" stop-color="#ffbb61" stop-opacity="0"/></radialGradient>
+    <linearGradient id="glass" x2=".8" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#fff5c5"/><stop offset=".5" stop-color="#ffcd77"/><stop offset="1" stop-color="#cb8137"/></linearGradient>
+    <g id="light">
+      <circle cy="6" r="12" fill="url(#halo)"/>
+      <path d="M0 -2v4" stroke="#796642" stroke-width="2.7"/>
+      <ellipse cy="5.5" rx="2.35" ry="4" fill="url(#glass)" stroke="#af833f" stroke-width=".45"/>
+      <path d="M-.7 4v2" stroke="#fffbea" stroke-linecap="round"/>
+    </g>
+    <g id="star">
+      <path d="m0 -12 3.4 7.7 8.4.7-6.3 5.6 1.8 8.2L0 5.8-7.3 10l1.8-8-6.3-5.6 8.4-.8Z" fill="#dab16c" stroke="#a77b46" stroke-width=".7" stroke-linejoin="round"/>
+      <path d="M0 0v-12l3.4 7.7ZM0 0l11.8-3.6-6.3 5.6ZM0 0l7.3 10L0 5.8ZM0 0l-7.3 10 1.8-8ZM0 0l-11.8-3.6 8.4-.8Z" fill="#ffe4a5"/>
+    </g>
+  </defs>
+  <path d="M-8-16Q65 40 130 16T224 2Q264 32 308 7" stroke="#4e6358" stroke-width="1.8"/>
+  <path d="M-8-17Q65 39 130 15T224 1Q264 31 308 6" stroke="#cbb588" stroke-width=".65"/>
+  <use href="#light" transform="translate(25 4) rotate(16)"/><use href="#light" transform="translate(48 15) rotate(-8)"/>
+  <use href="#light" transform="translate(76 22) rotate(10)"/><use href="#light" transform="translate(103 22) rotate(-9)"/>
+  <use href="#light" transform="translate(130 16) rotate(-12)"/><use href="#light" transform="translate(155 7) rotate(8)"/>
+  <use href="#light" transform="translate(180 0) rotate(-9)"/><use href="#light" transform="translate(245 13) rotate(12)"/>
+  <use href="#light" transform="translate(270 18) rotate(-9)"/><use href="#light" transform="translate(294 14) rotate(12)"/>
+  <g stroke="#ac8854" stroke-width=".9"><path d="M62 19v18m164-34v37m51-22v52"/></g>
+  <use href="#star" transform="translate(62 42) rotate(-9) scale(.51)"/>
+  <use href="#star" transform="translate(226 48) rotate(9) scale(.75)"/>
+  <use href="#star" transform="translate(277 83) rotate(-7)"/>
+</svg>

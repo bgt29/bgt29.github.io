@@ -1,133 +1,35 @@
 <!doctype html>
-<html lang="ru" data-theme="light">
+<html lang="ru">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light dark">
-  <meta name="robots" content="noindex, nofollow">
+  <meta name="robots" content="noindex,nofollow">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
-  <title>Админка</title>
-  <link rel="icon" href="/favicon.ico" sizes="32x32">
-  <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/assets/css/style.css?v=174b3c7079">
-  <script src="/assets/js/config.js?v=5b7d2af64a"></script>
-  <script src="/assets/js/theme.js?v=801540bc5d"></script>
-  <style>
-.adm { padding-top: clamp(32px, 6vh, 56px); padding-bottom: 48px; max-width: 860px; }
-.adm h1 { margin: 18px 0 4px; font-size: clamp(26px, 7vw, 32px); }
-.adm h2 { margin: 0 0 12px; font-size: 17px; }
-.adm__lead { color: var(--text-dim); font-size: 15px; }
-.adm__back { color: var(--text-dim); font-size: 14.5px; font-weight: 550; }
-.adm__back:hover { color: var(--accent); }
-.adm__card {
-margin-top: 18px; padding: 20px;
-border: 1px solid var(--stroke); border-radius: 22px;
-background: var(--card); box-shadow: var(--shadow);
-}
-.adm label { display: block; margin: 14px 0 6px; font-size: 14px; font-weight: 600; }
-.adm label:first-of-type { margin-top: 0; }
-.adm input[type=text], .adm input[type=password], .adm textarea {
-width: 100%; padding: 10px 12px;
-border: 1px solid var(--stroke); border-radius: 12px;
-background: var(--bg); color: var(--text);
-font: inherit; font-size: 15px;
-}
-.adm input:focus, .adm textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
-.adm textarea {
-min-height: 420px; resize: vertical;
-font-family: ui-monospace, Consolas, monospace; font-size: 13px; line-height: 1.5;
-white-space: pre; tab-size: 2;
-}
-.adm__hint { margin-top: 6px; color: var(--text-faint); font-size: 13px; }
-.adm__check { display: flex !important; align-items: center; gap: 8px; font-weight: 500 !important; }
-.adm__row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
-.adm button {
-padding: 10px 18px; border: 1px solid var(--stroke); border-radius: 999px;
-background: var(--card); color: var(--text); font: inherit; font-size: 15px; font-weight: 600;
-cursor: pointer;
-}
-.adm button:hover { border-color: var(--stroke-hover); }
-.adm button.is-main { border-color: transparent; background: linear-gradient(145deg, var(--accent-2), var(--accent)); color: #fff; }
-.adm button:disabled { opacity: .5; cursor: default; }
-.adm details { margin-top: 14px; color: var(--text-dim); font-size: 14px; }
-.adm details summary { cursor: pointer; color: var(--text); font-weight: 600; }
-.adm details ol { margin: 8px 0 0; padding-left: 20px; }
-.adm details li + li { margin-top: 4px; }
-.adm a.adm__link { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
-.adm__status { margin-top: 16px; min-height: 1.4em; font-size: 15px; color: var(--text-dim); white-space: pre-line; }
-.adm__status[data-kind="err"] { color: #d9534f; }
-.adm__status[data-kind="ok"] { color: #4f9d5d; }
-.adm__diff {
-margin-top: 14px; padding: 12px 14px; max-height: 360px; overflow: auto;
-border-radius: 12px; background: var(--bg);
-font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; line-height: 1.55; white-space: pre;
-}
-.adm__diff .is-del { color: #d9534f; }
-.adm__diff .is-add { color: #4f9d5d; }
-.adm__top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-</style>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com; frame-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
+  <title>Редактор сайта · Кирилл Булдаков</title>
+  <link rel="icon" href="/assets/img/favicon.svg">
+  <link rel="stylesheet" href="/assets/css/admin.css?v=1cfc906ed4">
+  <script defer src="/assets/js/admin-data.js?v=cd0630cdfa"></script>
+  <script defer src="/assets/js/admin-media.js?v=60ba245e7c"></script>
+  <script defer src="/assets/js/admin-fields.js?v=8020832d8c"></script>
+  <script defer src="/assets/js/i18n.js?v=e9924ea92c"></script>
+  <script defer src="/assets/js/admin-crop.js?v=707ade97e4"></script>
+  <script defer src="/assets/js/admin-register.js?v=8cd1d1c7f1"></script>
+  <script defer src="/assets/js/admin.js?v=6dedc3e976"></script>
 </head>
 <body>
-  <div class="glow" aria-hidden="true"></div>
-  <main class="page adm">
-    <div class="adm__top">
-      <a class="adm__back" href="/">← На сайт</a>
-      <button id="logout" type="button" hidden>Выйти</button>
-    </div>
-    <h1>Админка</h1>
-    <p class="adm__lead">Правка ссылок и текстов сайта прямо отсюда — без компьютера со сборкой.</p>
-    <section class="adm__card" id="login-box">
-      <h2>Вход</h2>
-      <form id="login" autocomplete="off">
-        <label for="token">Ключ доступа GitHub</label>
-        <input id="token" type="password" spellcheck="false" placeholder="github_pat_…">
-        <label for="repo">Репозиторий сайта</label>
-        <input id="repo" type="text" spellcheck="false" value="bgt29/bgt29.github.io">
-        <label for="branch">Ветка</label>
-        <input id="branch" type="text" spellcheck="false" value="main">
-        <p class="adm__hint">Ключ забудется, когда закроете вкладку. Выпускайте его со сроком действия (например, 90 дней) и только с правом Contents на этот репозиторий.</p>
-        <div class="adm__row"><button class="is-main" type="submit">Войти</button></div>
-      </form>
-      <details>
-        <summary>Где взять ключ</summary>
-        <ol>
-          <li>GitHub → фото профиля → Settings → Developer settings → Personal access tokens → <b>Fine-grained tokens</b> → Generate new token.</li>
-          <li>Expiration — 90 дней (потом сделаете новый).</li>
-          <li>Repository access → <b>Only select repositories</b> → репозиторий сайта.</li>
-          <li>Permissions → Repository permissions → <b>Contents: Read and write</b>. Больше ничего не включайте.</li>
-          <li>Generate token, скопируйте и вставьте сюда. GitHub показывает его один раз.</li>
-        </ol>
-      </details>
+  <header class="mast"><a href="/" class="brand"><img src="/assets/img/avatar.jpg" alt="" width="34" height="34"><span>Кирилл Булдаков</span></a><span class="mast-title">Администрирование</span><button id="account">Подключить GitHub</button></header>
+  <main class="desk" id="desk" aria-busy="true">
+    <aside class="rail"><div class="rail-tools"><button id="home">Рабочий стол</button><button id="library-media">Медиатека</button></div><h2>Содержание</h2><nav aria-label="Разделы редактора" id="sections"></nav><div class="rail-bottom"><a href="/" target="_blank" rel="noopener">Открыть сайт ↗</a></div></aside>
+    <section class="overview" id="overview" aria-labelledby="home-title" hidden>
+      <h1 id="home-title" tabindex="-1">Рабочий стол</h1>
+      <div class="section-head"><h2>Быстрый доступ</h2><button id="workspace">Настроить виджеты</button></div><div id="quick"></div>
+      <h2>Контент сайта</h2><div id="collections"></div>
     </section>
-    <div id="editor" hidden>
-      <section class="adm__card">
-        <h2>Быстрые правки</h2>
-        <label for="q-avito">Ссылка на профиль Авито</label>
-        <input id="q-avito" type="text" spellcheck="false">
-        <p class="adm__hint">Авито иногда меняет адрес профиля — сюда новый, сайт и переходник /avito подхватят его сами.</p>
-        <label for="q-goat">Код GoatCounter</label>
-        <input id="q-goat" type="text" spellcheck="false" placeholder="например, kirill">
-        <label for="q-metrika">Номер счётчика Яндекс Метрики</label>
-        <input id="q-metrika" type="text" spellcheck="false" inputmode="numeric">
-      </section>
-      <section class="adm__card">
-        <h2>Весь конфиг</h2>
-        <p class="adm__hint" style="margin-top:0">Файл assets/js/config.js целиком: ссылки, тексты, портфолио. Быстрые правки выше пишут сюда же.</p>
-        <textarea id="code" spellcheck="false" aria-label="config.js"></textarea>
-        <label for="msg">Подпись к правке (необязательно)</label>
-        <input id="msg" type="text" placeholder="Например: новая ссылка на Авито">
-        <div class="adm__row">
-          <button id="check" type="button">Проверить и показать изменения</button>
-          <button id="save" class="is-main" type="button" disabled>Сохранить на сайт</button>
-          <button id="reset" type="button">Отменить правки</button>
-        </div>
-        <div id="diff" class="adm__diff" hidden></div>
-        <p class="adm__hint">Сайт обновится через 1–2 минуты после сохранения. Фото, видео, заголовки для поиска и превью ссылок меняются только сборкой на компьютере — перед ней сделайте <b>git pull</b>, чтобы забрать правки отсюда.</p>
-      </section>
-    </div>
-    <p class="adm__status" id="status" role="status" aria-live="polite"></p>
+    <section class="library" aria-labelledby="section-title"><div class="section-head"><h1 id="section-title">Услуги</h1><button id="add" hidden>Добавить</button></div><div class="register-tools"><label class="sr" for="find">Поиск по записям</label><input id="find" placeholder="Поиск по названию" type="search"><label id="facet-wrap"><span class="sr">Раздел записей</span><select id="facet"></select></label><label><span class="sr">Сортировка</span><select id="sort"><option value="site">Порядок на сайте</option><option value="asc">По названию А–Я</option><option value="desc">По названию Я–А</option></select></label><button id="columns">Колонки</button></div><div class="result-info"><span id="matches" role="status"></span><button id="clear-filter" hidden>Сбросить фильтр</button></div><div id="records" class="records"></div></section>
+    <section class="document" aria-labelledby="record-title"><div class="doc-head"><nav class="breadcrumbs" aria-label="Путь к записи"><button id="crumb-home">Рабочий стол</button><span aria-hidden="true">›</span><button id="back">К списку</button></nav><span class="langs"><button id="preview">Предпросмотр</button><button id="ru" aria-pressed="true">RU</button><button id="en" aria-pressed="false">EN</button></span></div><h2 id="record-title">Загрузка…</h2><div id="form"></div></section>
   </main>
-  <script src="/assets/js/admin.js?v=f5971393f6"></script>
-</body>
-</html>
+  <footer class="toolbar"><div><strong id="state">Загружаю данные</strong><small id="source"></small></div><div class="actions"><button id="reset" disabled>Отменить правки</button><button id="review" class="primary" disabled>Проверить изменения</button></div></footer>
+  <p id="notice" role="status" aria-live="polite"></p>
+  <dialog id="dialog"><div class="dialog-head"><h2 id="dialog-title"></h2><button id="close" aria-label="Закрыть">×</button></div><div id="dialog-body"></div></dialog>
+</body></html>

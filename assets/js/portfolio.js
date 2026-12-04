@@ -144,7 +144,11 @@ return a.i - b.i;
 })
 .map(function (x) { return x.w; });
 function inCat(id) { return items.filter(function (w) { return w.category === id; }); }
-function photosOf(w) { return (LANG === 'en' && PHOTOS[w.id + '-en']) || PHOTOS[w.id] || []; }
+function photosOf(w) { return window.SITE_GALLERY(w, LANG, PHOTOS); }
+function candidates(photo) {
+if (photo.src === photo.thumb || photo.w === photo.tw) return '';
+return ' srcset="' + esc(photo.thumb) + ' ' + photo.tw + 'w, ' + esc(photo.src) + ' ' + photo.w + 'w"';
+}
 var shelfCoverSizes = '(max-width: 520px) 86vw, 480px';
 if (mode === 'warm') {
 var firstCategory = cats.find(function (c) {
@@ -212,8 +216,7 @@ var sizes = withText ? '(max-width: 520px) 100vw, 260px' : shelfCoverSizes;
 return '<a class="work fade" href="' + urlWork(w) + '">' +
 '<span class="work__cover">' +
 (cover
-? '<img src="' + esc(cover.thumb) + '" srcset="' + esc(cover.thumb) + ' ' + cover.tw + 'w, ' +
-esc(cover.src) + ' ' + cover.w + 'w" sizes="' + sizes + '" alt="' + esc(title) + '"' +
+? '<img src="' + esc(cover.thumb) + '"' + candidates(cover) + ' sizes="' + sizes + '" alt="' + esc(title) + '"' +
 ' width="' + cover.tw + '" height="' + cover.th + '"' + lazy + ' decoding="async">'
 : U.icon('link', 28)) +
 '</span>' +
@@ -374,6 +377,21 @@ return '<span class="crumbs__sep" aria-hidden="true">›</span><a href="' + esc(
 (current ? '<span class="crumbs__end"><span class="crumbs__sep" aria-hidden="true">›</span>' +
 '<span class="crumbs__current" aria-current="page">' + esc(current) + '</span></span>' : '') +
 '</nav>';
+}
+function pageModules(record) {
+return (record.modules || []).map(function (block) {
+var heading = T(block.title) || '', value = T(block.text) || '';
+var label = heading ? '<h2>' + esc(heading) + '</h2>' : '';
+var lines = String(value).split(/\r?\n/).filter(function (line) { return line.trim(); });
+var body = '';
+if (block.type === 'text') body = lines.map(function (line) { return '<p>' + esc(line) + '</p>'; }).join('');
+if (block.type === 'list' && lines.length) body = '<ul>' + lines.map(function (line) { return '<li>' + esc(line) + '</li>'; }).join('') + '</ul>';
+if (block.type === 'faq' && heading && value) return faqBlock([{q:block.title,a:block.text}]);
+if (block.type === 'image' && /^\/?assets\/(?:img|portfolio|uploads)\/(?:[\w-]+\/)*[\w.-]+\.(?:png|jpe?g|webp|svg)$/i.test(block.image)) {
+body = '<figure class="art__fig"><img loading="lazy" decoding="async" src="/' + esc(block.image.replace(/^\//,'')) + '" alt="' + esc(value || heading) + '"></figure>';
+}
+return body ? '<section class="art art__body">' + label + body + '</section>' : '';
+}).join('');
 }
 function faqBlock(items) {
 return '<div class="faq fade">' + items.map(function (item) {
@@ -539,7 +557,7 @@ String(T(w.text) || '').split(/\n+/).filter(function (s) { return s.trim(); })
 (paired ? '' : order) +
 specsBlock(specs) +
 (paired ? '<div class="work-page__actions">' + order + project + serviceLink + '</div>' : '') +
-reviewBlock(w.review) +
+pageModules(w) + reviewBlock(w.review) +
 (paired ? '' : project + serviceLink) +
 (catMore[w.category] || []).map(moreBanner).join('') +
 '</article>' +
@@ -714,7 +732,7 @@ return '<a class="svc-links__item" href="' + S2.path(x.id) + '">' + U.icon(x.ico
 '<span>' + esc(typo(T(x.title))) + '</span></a>';
 }).join('') + '</div>';
 }
-box.innerHTML = html + S2.seller();
+box.innerHTML = html + pageModules(sp) + S2.seller();
 }
 if (U.page === 'contacts' && C.contacts) {
 var contact = C.contacts;
@@ -822,7 +840,7 @@ var mins = Math.max(1, Math.round(words / 170));
 var meta = [when(A.date, true), mins + ' ' + ART_UI.min].filter(Boolean).join(' · ');
 var figure = function (p, cap, eager) {
 return '<figure class="art__fig">' +
-'<img src="' + esc(p.src) + '" srcset="' + esc(p.thumb) + ' ' + p.tw + 'w, ' + esc(p.src) + ' ' + p.w + 'w"' +
+'<img src="' + esc(p.src) + '"' + candidates(p) +
 ' sizes="(max-width: 820px) 100vw, 780px" alt="' + esc(cap || T(A.title)) + '" width="' + p.w + '" height="' + p.h + '"' +
 (eager ? '' : ' loading="lazy"') + ' decoding="async">' +
 (cap ? '<figcaption>' + esc(typo(cap)) + '</figcaption>' : '') + '</figure>';
@@ -852,8 +870,8 @@ crumbs([{ href: PRE + '/articles/', label: T((C.articles || {}).title) || ART_UI
 (calcService ? '<a class="cta-btn art__calculator" href="' + U.svc.path(calcService.id) + '#calculator">' +
 esc(ART_UI.calculate) + U.icon('arrow', 16) + '</a>' : '') +
 '</header>' +
-(cov ? figure(cov, '', true) : '') +
-'<div class="art__body">' + body + '</div>' +
+(cov ? figure(cov, T(A.coverCaption) || '', true) : '') +
+'<div class="art__body">' + body + '</div>' + pageModules(A) +
 (src.length ? '<p class="art__source">' + U.icon('telegram', 16) + '<span>' +
 esc(src.length > 1 ? ART_UI.sources : ART_UI.source) + ' ' + src.map(function (u, i) {
 return '<a href="' + esc(u) + '" target="_blank" rel="noopener">' +

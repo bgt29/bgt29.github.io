@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="208" height="132" viewBox="0 0 208 132" fill="none" stroke-linejoin="round" stroke-linecap="round">
+  <defs>
+    <g id="maple"><path d="m0 14-13-5 3-3-10-8 6-1-2-8 9 5-2-13 5 4 4-11 4 11 5-4-2 13 9-5-2 8 6 1-10 8 3 3Z" fill="currentColor"/><path d="M0 18V-17m0 23L-11-4M0 5l11-9" stroke="#874f39" stroke-width="1" opacity=".72"/></g>
+  </defs>
+  <path d="M217-7q-42 36-96 34T46 47" stroke="#89694e" stroke-width="2.7"/>
+  <path d="M189 9q-9 24-10 43m-34-25q-15 12-17 27m-54-15q-9-5-19-6m57-6q-10 9-14 22" stroke="#907558" stroke-width="1.6"/>
+  <use href="#maple" color="#cd854b" transform="translate(176 65) rotate(192)"/>
+  <use href="#maple" color="#d6aa57" transform="translate(124 63) rotate(204) scale(.82)"/>
+  <use href="#maple" color="#ae6348" transform="translate(94 57) rotate(200) scale(.7)"/>
+  <use href="#maple" color="#d89b53" transform="translate(46 31) rotate(-68) scale(.65)"/>
+  <path d="M36 41q8 1 14 6-11 5-18 0Z" fill="#ab815c"/>
+</svg>

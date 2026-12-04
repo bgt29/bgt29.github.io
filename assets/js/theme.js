@@ -61,6 +61,32 @@ function rgba(hex, a) {
 var c = hexToRgb(hex);
 return c ? 'rgba(' + c[0] + ', ' + c[1] + ', ' + c[2] + ', ' + a + ')' : 'transparent';
 }
+function buttonGradient(first, second) {
+var colors = [hexToRgb(first), hexToRgb(second)];
+if (!colors[0] || !colors[1]) return ['#3864a0', '#4374af'];
+function scaled(rgb, scale) {
+return rgb.map(function (v) { return Math.round(v * scale); });
+}
+function luminance(rgb) {
+var linear = rgb.map(function (v) {
+var c = v / 255;
+return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+});
+return linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722;
+}
+var limit = 1.05 / 4.6 - 0.05;
+var scale = 1;
+if (colors.some(function (c) { return luminance(c) > limit; })) {
+var low = 0, high = 1;
+for (var i = 0; i < 9; i++) {
+var mid = (low + high) / 2;
+if (colors.every(function (c) { return luminance(scaled(c, mid)) <= limit; })) low = mid;
+else high = mid;
+}
+scale = low;
+}
+return colors.map(function (c) { return 'rgb(' + scaled(c, scale).join(', ') + ')'; });
+}
 function hue(hex) {
 var c = hexToRgb(hex);
 if (!c) return 22;
@@ -135,6 +161,9 @@ s.setProperty('--shadow-lift', dark ? '0 12px 28px -10px rgba(0, 0, 0, .5)'
 s.setProperty('--tile-shadow', dark
 ? '0 1px 0 rgba(255, 255, 255, .04) inset, 0 16px 32px -20px rgba(0, 0, 0, .65)'
 : '0 1px 0 rgba(255, 255, 255, .8) inset, 0 14px 30px -22px hsla(' + (t - 4) + ', ' + Math.round(60 * calm) + '%, 20%, .45)');
+var button = buttonGradient(ac.accent, ac.accent2 || ac.accent);
+s.setProperty('--btn-fill', button[0]);
+s.setProperty('--btn-fill-2', button[1]);
 s.setProperty('--accent', ac.accent);
 s.setProperty('--accent-2', ac.accent2 || ac.accent);
 s.setProperty('--tint', rgba(ac.accent, dark ? .15 : .1));
