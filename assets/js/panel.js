@@ -232,6 +232,52 @@ d.classList.toggle('is-on', k === i);
 var resetBtn = null;
 var seasonalKey = 'site-seasonal';
 var modeKey = 'site-seasonal-mode';
+var offerKey = 'site-seasonal-offer';
+var offer = null, offerTimer;
+function calendarPeriod() {
+var now = new Date();
+return Math.floor((now.getFullYear() * 12 + now.getMonth() + 1) / 3).toString();
+}
+function closeOffer() {
+if (!offer) return;
+var restoreFocus = offer.contains(document.activeElement);
+offer.remove();
+offer = null;
+if (restoreFocus) btn.focus({ preventScroll: true });
+}
+function showOffer() {
+if (offer || seasonSwitch.checked || document.hidden || window.self !== window.top ||
+document.querySelector('.cookie, [data-consent-page], dialog[open]') || isOpen) return;
+var period = calendarPeriod();
+try {
+if (storedSeason() || localStorage.getItem(offerKey) === period) return;
+localStorage.setItem(offerKey, period);
+} catch (_) { return; }
+offer = document.createElement('aside');
+offer.className = 'cookie';
+offer.setAttribute('aria-label', UI.seasons);
+offer.dataset.seasonOffer = '';
+var message = document.createElement('p');
+message.className = 'cookie__text';
+message.textContent = english ? 'Turn on seasonal decorations?' : 'Включить сезонные украшения?';
+var actions = document.createElement('div');
+actions.className = 'cookie__actions';
+var enable = document.createElement('button'), later = document.createElement('button');
+enable.type = later.type = 'button';
+enable.className = 'cookie__btn cookie__btn--main';
+later.className = 'cookie__btn';
+enable.textContent = english ? 'Turn on' : 'Включить';
+later.textContent = english ? 'Not now' : 'Не сейчас';
+enable.onclick = function () { setSeason(true, true); };
+later.onclick = closeOffer;
+actions.append(enable, later);
+offer.append(message, actions);
+document.body.appendChild(offer);
+}
+function scheduleOffer() {
+clearTimeout(offerTimer);
+offerTimer = setTimeout(showOffer, 3500);
+}
 var seasonSwitch = document.createElement('input');
 seasonSwitch.type = 'checkbox';
 seasonSwitch.setAttribute('role', 'switch');
@@ -300,6 +346,10 @@ try { return localStorage.getItem(seasonalKey) === '1'; } catch (_) { return fal
 }
 function setSeason(on, save) {
 seasonSwitch.checked = on;
+if (on || save) closeOffer();
+if (save) {
+try { localStorage.setItem(offerKey, calendarPeriod()); } catch (_) {}
+}
 if (!on) modeRow.open = false;
 if (!on && modeSlot.contains(document.activeElement)) seasonSwitch.focus({ preventScroll: true });
 modeSlot.inert = !on;
@@ -412,6 +462,15 @@ if (window.SITE_ON_THEME) window.SITE_ON_THEME();
 }
 buildScale();
 buildReset();
+scheduleOffer();
+document.addEventListener('site-pageview', scheduleOffer);
+document.addEventListener('visibilitychange', function () { if (!document.hidden) scheduleOffer(); });
+document.addEventListener('click', function (e) {
+if (e.target.closest && e.target.closest('[data-consent]')) scheduleOffer();
+});
+window.addEventListener('storage', function (e) {
+if (e.key === offerKey && e.newValue === calendarPeriod()) closeOffer();
+});
 refresh();
 var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 var wave = null, waveAnim = null, pending = null;
