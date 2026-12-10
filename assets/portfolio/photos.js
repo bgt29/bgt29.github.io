@@ -37,7 +37,7 @@ window.SITE_PHOTOS = {
 {"src":"/assets/portfolio/cherepovets/07-dscf1930.webp","w":1067,"h":1600,"thumb":"/assets/portfolio/cherepovets/07-dscf1930-s.webp","tw":427,"th":640,"jpg":"/assets/portfolio/cherepovets/07-dscf1930.jpg"},
 {"src":"/assets/portfolio/cherepovets/08-dscf1931.webp","w":1600,"h":1067,"thumb":"/assets/portfolio/cherepovets/08-dscf1931-s.webp","tw":640,"th":427,"jpg":"/assets/portfolio/cherepovets/08-dscf1931.jpg"},
 {"src":"/assets/portfolio/cherepovets/09-dscf1934.webp","w":1067,"h":1600,"thumb":"/assets/portfolio/cherepovets/09-dscf1934-s.webp","tw":427,"th":640,"jpg":"/assets/portfolio/cherepovets/09-dscf1934.jpg"},
-{"src":"/assets/portfolio/cherepovets/10-photo_12.webp","w":1600,"h":1066,"thumb":"/assets/portfolio/cherepovets/10-photo_12-s.webp","tw":640,"th":426,"jpg":"/assets/portfolio/cherepovets/10-photo_12.jpg"},
+{"src":"/assets/portfolio/cherepovets/10-photo_12.webp","w":1600,"h":1066,"thumb":"/assets/portfolio/cherepovets/10-photo_12-s.webp","tw":640,"th":427,"jpg":"/assets/portfolio/cherepovets/10-photo_12.jpg"},
 {"src":"/assets/portfolio/cherepovets/11-photo_22.webp","w":1065,"h":1600,"thumb":"/assets/portfolio/cherepovets/11-photo_22-s.webp","tw":426,"th":640,"jpg":"/assets/portfolio/cherepovets/11-photo_22.jpg"},
 {"src":"/assets/portfolio/cherepovets/12-photo_23.webp","w":1600,"h":1065,"thumb":"/assets/portfolio/cherepovets/12-photo_23-s.webp","tw":640,"th":426,"jpg":"/assets/portfolio/cherepovets/12-photo_23.jpg"},
 {"src":"/assets/portfolio/cherepovets/13-photo_17.webp","w":1067,"h":1600,"thumb":"/assets/portfolio/cherepovets/13-photo_17-s.webp","tw":427,"th":640,"jpg":"/assets/portfolio/cherepovets/13-photo_17.jpg"},
@@ -104,7 +104,7 @@ window.SITE_PHOTOS = {
 ],
 "kirillbuldakov": [
 {"src":"/assets/portfolio/kirillbuldakov/1.webp","w":1440,"h":900,"thumb":"/assets/portfolio/kirillbuldakov/1-s.webp","tw":640,"th":400,"jpg":"/assets/portfolio/kirillbuldakov/1.jpg"},
-{"src":"/assets/portfolio/kirillbuldakov/2.webp","w":1600,"h":1000,"thumb":"/assets/portfolio/kirillbuldakov/2-s.webp","tw":640,"th":400,"jpg":"/assets/portfolio/kirillbuldakov/2.jpg"},
+{"src":"/assets/portfolio/kirillbuldakov/2.webp","w":780,"h":1275,"thumb":"/assets/portfolio/kirillbuldakov/2-s.webp","tw":392,"th":640,"jpg":"/assets/portfolio/kirillbuldakov/2.jpg"},
 {"src":"/assets/portfolio/kirillbuldakov/3.webp","w":1440,"h":900,"thumb":"/assets/portfolio/kirillbuldakov/3-s.webp","tw":640,"th":400,"jpg":"/assets/portfolio/kirillbuldakov/3.jpg"},
 {"src":"/assets/portfolio/kirillbuldakov/4.webp","w":1440,"h":900,"thumb":"/assets/portfolio/kirillbuldakov/4-s.webp","tw":640,"th":400,"jpg":"/assets/portfolio/kirillbuldakov/4.jpg"},
 {"src":"/assets/portfolio/kirillbuldakov/5.webp","w":1440,"h":900,"thumb":"/assets/portfolio/kirillbuldakov/5-s.webp","tw":640,"th":400,"jpg":"/assets/portfolio/kirillbuldakov/5.jpg"},
@@ -116,7 +116,7 @@ window.SITE_PHOTOS = {
 ],
 "kirillbuldakov-en": [
 {"src":"/assets/portfolio/kirillbuldakov-en/1.webp","w":1440,"h":900,"thumb":"/assets/portfolio/kirillbuldakov-en/1-s.webp","tw":640,"th":400,"jpg":"/assets/portfolio/kirillbuldakov-en/1.jpg"},
-{"src":"/assets/portfolio/kirillbuldakov-en/2.webp","w":1600,"h":1000,"thumb":"/assets/portfolio/kirillbuldakov-en/2-s.webp","tw":640,"th":400,"jpg":"/assets/portfolio/kirillbuldakov-en/2.jpg"},
+{"src":"/assets/portfolio/kirillbuldakov-en/2.webp","w":780,"h":1275,"thumb":"/assets/portfolio/kirillbuldakov-en/2-s.webp","tw":392,"th":640,"jpg":"/assets/portfolio/kirillbuldakov-en/2.jpg"},
 {"src":"/assets/portfolio/kirillbuldakov-en/3.webp","w":1440,"h":900,"thumb":"/assets/portfolio/kirillbuldakov-en/3-s.webp","tw":640,"th":400,"jpg":"/assets/portfolio/kirillbuldakov-en/3.jpg"},
 {"src":"/assets/portfolio/kirillbuldakov-en/4.webp","w":1440,"h":900,"thumb":"/assets/portfolio/kirillbuldakov-en/4-s.webp","tw":640,"th":400,"jpg":"/assets/portfolio/kirillbuldakov-en/4.jpg"},
 {"src":"/assets/portfolio/kirillbuldakov-en/5.webp","w":1440,"h":900,"thumb":"/assets/portfolio/kirillbuldakov-en/5-s.webp","tw":640,"th":400,"jpg":"/assets/portfolio/kirillbuldakov-en/5.jpg"},

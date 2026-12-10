@@ -381,11 +381,11 @@ return '<span class="crumbs__sep" aria-hidden="true">›</span><a href="' + esc(
 function pageModules(record) {
 return (record.modules || []).map(function (block) {
 var heading = T(block.title) || '', value = T(block.text) || '';
-var label = heading ? '<h2>' + esc(heading) + '</h2>' : '';
+var label = heading ? '<h2>' + U.svc.priceText(heading) + '</h2>' : '';
 var lines = String(value).split(/\r?\n/).filter(function (line) { return line.trim(); });
 var body = '';
-if (block.type === 'text') body = lines.map(function (line) { return '<p>' + esc(line) + '</p>'; }).join('');
-if (block.type === 'list' && lines.length) body = '<ul>' + lines.map(function (line) { return '<li>' + esc(line) + '</li>'; }).join('') + '</ul>';
+if (block.type === 'text') body = lines.map(function (line) { return '<p>' + U.svc.priceText(line) + '</p>'; }).join('');
+if (block.type === 'list' && lines.length) body = '<ul>' + lines.map(function (line) { return '<li>' + U.svc.priceText(line) + '</li>'; }).join('') + '</ul>';
 if (block.type === 'faq' && heading && value) return faqBlock([{q:block.title,a:block.text}]);
 if (block.type === 'image' && /^\/?assets\/(?:img|portfolio|uploads)\/(?:[\w-]+\/)*[\w.-]+\.(?:png|jpe?g|webp|svg)$/i.test(block.image)) {
 body = '<figure class="art__fig"><img loading="lazy" decoding="async" src="/' + esc(block.image.replace(/^\//,'')) + '" alt="' + esc(value || heading) + '"></figure>';
@@ -397,7 +397,7 @@ function faqBlock(items) {
 return '<div class="faq fade">' + items.map(function (item) {
 return '<details class="faq__item"><summary class="faq__q"><span>' + esc(typo(T(item.q))) + '</span>' +
 U.icon('arrow', 16, 'faq__mark') + '</summary>' +
-'<p class="faq__a">' + esc(U.svc.keep(typo(T(item.a)))) + '</p></details>';
+'<p class="faq__a">' + U.svc.priceText(U.svc.keep(typo(T(item.a)))) + '</p></details>';
 }).join('') + '</div>';
 }
 var portfolioName = T(P.title) || UI.portfolio;
@@ -460,9 +460,9 @@ var p = PARTS[s.part];
 return p
 ? '<li class="specs__item"><span class="specs__ic">' + U.icon(p.icon, 22) + '</span>' +
 '<span class="specs__txt"><span class="specs__k">' + esc(LANG === 'en' ? p.en : p.ru) + '</span>' +
-'<span class="specs__v">' + esc(typo(s.name)) + '</span></span></li>'
+'<span class="specs__v">' + U.svc.priceText(typo(s.name)) + '</span></span></li>'
 : '<li class="specs__item specs__item--tag"><span class="specs__ic">' + U.icon('check', 15) + '</span>' +
-'<span class="specs__v">' + esc(typo(s.name)) + '</span></li>';
+'<span class="specs__v">' + U.svc.priceText(typo(s.name)) + '</span></li>';
 }).join('') + '</ul>';
 }
 function reviewBlock(r) {
@@ -543,15 +543,15 @@ box.innerHTML = crumbs([
 (w.team ? orgLine(w.category, 'work') : '') +
 (stats.length
 ? '<ul class="stats" style="--n:' + Math.min(stats.length, 4) + ';--m:' + (stats.length > 3 ? 2 : stats.length) + '">' + stats.map(function (s) {
-return '<li class="stats__item"><span class="stats__num">' + esc(T(s.value)) + '</span>' +
+return '<li class="stats__item"><span class="stats__num">' + U.svc.priceText(T(s.value)) + '</span>' +
 '<span class="stats__label">' + esc(typo(T(s.label) || '')) + '</span></li>';
 }).join('') + '</ul>'
 : '') +
 (caseSummary ? '<dl class="work-page__summary">' + ['task', 'work', 'result'].map(function (key, i) {
-return '<div><dt>' + esc(caseLabels[i]) + '</dt><dd>' + esc(typo(T(caseSummary[key]))) + '</dd></div>';
+return '<div><dt>' + esc(caseLabels[i]) + '</dt><dd>' + U.svc.priceText(typo(T(caseSummary[key]))) + '</dd></div>';
 }).join('') + '</dl>' : '<div class="work-page__text">' +
 String(T(w.text) || '').split(/\n+/).filter(function (s) { return s.trim(); })
-.map(function (s) { return '<p>' + esc(typo(s.trim())) + '</p>'; }).join('') +
+.map(function (s) { return '<p>' + U.svc.priceText(typo(s.trim())) + '</p>'; }).join('') +
 '</div>') +
 (caseSummary ? media : '') +
 (paired ? '' : order) +
@@ -577,15 +577,15 @@ return pages.find(function (page) { return page.id === id; });
 }).filter(Boolean);
 var head = function (t) { return '<h2 class="links__group fade">' + esc(t) + '</h2>'; };
 var price = S2.price(sp), priceNote = S2.keep(T(sp.heroPriceNote || sp.priceNote)), priceIncludes = T(sp.priceIncludes);
-var priceBadge = '<p class="svc-hero__price' + (price ? '' : ' svc-hero__price--deal') + '">' + esc(price || S2.deal) + '</p>';
+var priceBadge = '<p class="svc-hero__price' + (price ? '' : ' svc-hero__price--deal') + '">' + S2.priceText(price || S2.deal) + '</p>';
 if (priceNote) {
 priceBadge = '<div class="svc-hero__pricing">' + priceBadge +
-'<p class="svc-hero__price svc-hero__price--note">' + esc(priceNote) + '</p></div>';
+'<p class="svc-hero__price svc-hero__price--note">' + S2.priceText(priceNote) + '</p></div>';
 }
 var rates = S2.shortRates(sp);
 if (rates.length) {
 priceBadge = '<div class="svc-hero__pricing">' + rates.map(function (rate, i) {
-return '<span class="svc-hero__price' + (i ? ' svc-hero__price--note' : '') + '">' + esc(rate) + '</span>';
+return '<span class="svc-hero__price' + (i ? ' svc-hero__price--note' : '') + '">' + S2.priceText(rate) + '</span>';
 }).join('') + '<a class="svc-price-jump" href="#prices">' +
 esc(LANG === 'en' ? 'All prices' : 'Все цены') + '</a></div>';
 }
@@ -599,6 +599,9 @@ var summary = brief ? '<p>' + esc(typo(brief)) + '</p>' : lead;
 var relatedPages = (sp.relatedServices || []).map(function (id) {
 return pages.find(function (p) { return p.id === id; });
 }).filter(Boolean);
+var list = sp.workIds ? sp.workIds.map(function (id) {
+return items.find(function (work) { return work.id === id; });
+}).filter(Boolean) : (sp.cat ? inCat(sp.cat) : []);
 var hero =
 '<header class="svc-hero fade">' +
 '<span class="svc-hero__ic">' + U.icon(sp.icon || 'check', 28) + '</span>' +
@@ -607,7 +610,7 @@ priceBadge +
 (priceIncludes ? '<p class="svc-price-includes">' + esc(priceIncludes) + '</p>' : '') +
 '<div class="svc-hero__lead">' + summary + '</div>' +
 U.cta(sp.id, null, topEstimate ? 'svc-estimate__go' : '') +
-(sp.workIds && items.some(function (work) { return sp.workIds.indexOf(work.id) >= 0; })
+(list.length
 ? '<div class="svc-links svc-hero__related"><a class="svc-links__item" href="#shelf-svc">' +
 esc(LANG === 'en' ? 'View projects' : 'Посмотреть работы') + U.icon('arrow', 15) + '</a></div>' : '') +
 (relatedPages.length ? '<div class="svc-links svc-hero__related">' + relatedPages.map(function (relatedPage) {
@@ -617,7 +620,7 @@ esc(T(relatedPage.title)) + U.icon('arrow', 15) + '</a>';
 '</header>';
 var notes = S2.notes(sp.notes), prices = '';
 if ((sp.prices || []).length) {
-prices = '<h2 id="prices" class="links__group fade">' + esc(UI.prices) + '</h2>' + '<div class="svc fade"><ul class="svc__list">' + S2.rows(sp.prices) + '</ul>' +
+prices = '<h2 id="prices" class="links__group fade">' + esc(UI.prices) + '</h2>' + '<div class="svc fade"><ul class="svc__list">' + S2.rows(sp.prices, sp) + '</ul>' +
 (notes ? '<div class="svc__foot">' + notes + '</div>' : '') + '</div>';
 } else if (notes) {
 prices = head(UI.terms) + '<div class="svc fade"><div class="svc__foot svc__foot--only">' + notes + '</div></div>';
@@ -688,9 +691,6 @@ return '<li><span class="svc-feat__ic">' + U.icon(k.icon || 'check', 20) + '</sp
 }).join('') + '</ul></div>';
 }
 if (!topEstimate) html += prices + calc;
-var list = sp.workIds ? sp.workIds.map(function (id) {
-return items.find(function (work) { return work.id === id; });
-}).filter(Boolean) : (sp.cat ? inCat(sp.cat) : []);
 var chans = [].concat(sp.links || []).reduce(function (all, id) { return all.concat(linksOf(id)); }, []);
 if (list.length) {
 html += shelf('svc', list, UI.works, sp.cat ? urlCat(sp.cat) : '', list.length, sp.cat || 'svc');
@@ -736,6 +736,14 @@ box.innerHTML = html + pageModules(sp) + S2.seller();
 }
 if (U.page === 'contacts' && C.contacts) {
 var contact = C.contacts;
+var mapLinks = [
+[contact.yandexMapUrl, LANG === 'en' ? 'Yandex Maps' : 'Яндекс Карты'],
+[contact.mapUrl, '2ГИС']
+].filter(function (link) { return link[0]; }).map(function (link) {
+var label = LANG === 'en' && link[1] === '2ГИС' ? '2GIS' : link[1];
+return '<a class="contact-text-link" href="' + esc(link[0]) + '" target="_blank" rel="noopener">' +
+U.icon('out', 16) + '<span>' + esc(label) + '</span></a>';
+}).join('');
 var contactTitle = T(contact.title);
 var contactPlace = [T(contact.city), T(contact.region)].filter(Boolean).join(', ');
 var serviceConfig = C.services || {};
@@ -754,10 +762,7 @@ U.icon('email', 16) + '<span>' + esc(T(mail.handle) || T(mail.label)) + '</span>
 return '<section class="svc-feat fade"><span class="svc-feat__ic">' + U.icon(area.icon, 22) + '</span>' +
 '<h2 class="svc-feat__title">' + esc(T(area.title)) + '</h2>' +
 '<p class="svc-feat__text">' + esc(typo(T(area.text))) + '</p>' +
-(area.showMapLink && contact.mapUrl
-? '<a class="contact-text-link" href="' + esc(contact.mapUrl) + '" target="_blank" rel="noopener">' +
-U.icon('out', 16) + '<span>' + esc(LANG === 'en' ? 'Open in 2GIS' : 'Открыть в 2ГИС') + '</span></a>'
-: '') + '</section>';
+(area.showMapLink && mapLinks ? '<div class="contact-map-links">' + mapLinks + '</div>' : '') + '</section>';
 }).join('') + '</div>' +
 '<div class="svc-head fade"><h2 class="links__group">' +
 esc(LANG === 'en' ? 'What to include in your first message' : 'Что написать в первом сообщении') + '</h2>' +
@@ -843,15 +848,15 @@ return '<figure class="art__fig">' +
 '<img src="' + esc(p.src) + '"' + candidates(p) +
 ' sizes="(max-width: 820px) 100vw, 780px" alt="' + esc(cap || T(A.title)) + '" width="' + p.w + '" height="' + p.h + '"' +
 (eager ? '' : ' loading="lazy"') + ' decoding="async">' +
-(cap ? '<figcaption>' + esc(typo(cap)) + '</figcaption>' : '') + '</figure>';
+(cap ? '<figcaption>' + U.svc.priceText(typo(cap)) + '</figcaption>' : '') + '</figure>';
 };
 var body = BODY.map(function (b) {
-if (typeof b === 'string' || (b && (b.ru || b.en))) return '<p>' + esc(typo(T(b))) + '</p>';
+if (typeof b === 'string' || (b && (b.ru || b.en))) return '<p>' + U.svc.priceText(typo(T(b))) + '</p>';
 if (!b) return '';
-if (b.h) return '<h2>' + esc(typo(T(b.h))) + '</h2>';
-if (b.list) return '<ul>' + b.list.map(function (li) { return '<li>' + esc(typo(T(li))) + '</li>'; }).join('') + '</ul>';
+if (b.h) return '<h2>' + U.svc.priceText(typo(T(b.h))) + '</h2>';
+if (b.list) return '<ul>' + b.list.map(function (li) { return '<li>' + U.svc.priceText(typo(T(li))) + '</li>'; }).join('') + '</ul>';
 if (b.photo) { var p = aph[b.photo - 1]; return p ? figure(p, T(b.caption), false) : ''; }
-if (b.note) return '<aside class="art__note">' + U.icon('sparkle', 20) + '<p>' + esc(typo(T(b.note))) + '</p></aside>';
+if (b.note) return '<aside class="art__note">' + U.icon('sparkle', 20) + '<p>' + U.svc.priceText(typo(T(b.note))) + '</p></aside>';
 return '';
 }).join('');
 var src = [].concat(A.source || []).filter(Boolean);
@@ -866,7 +871,7 @@ crumbs([{ href: PRE + '/articles/', label: T((C.articles || {}).title) || ART_UI
 '<header class="art__head">' +
 (meta ? '<p class="art__meta">' + esc(meta) + '</p>' : '') +
 '<h1 class="art__title">' + esc(typo(T(A.title))) + '</h1>' +
-(T(A.description) ? '<p class="art__lead">' + esc(typo(T(A.description))) + '</p>' : '') +
+(T(A.description) ? '<p class="art__lead">' + U.svc.priceText(typo(T(A.description))) + '</p>' : '') +
 (calcService ? '<a class="cta-btn art__calculator" href="' + U.svc.path(calcService.id) + '#calculator">' +
 esc(ART_UI.calculate) + U.icon('arrow', 16) + '</a>' : '') +
 '</header>' +
@@ -897,6 +902,7 @@ var sp = ((C.services || {}).pages || []).filter(function (x) { return x && x.id
 var K = sp && sp.calc;
 if (!K) return;
 var sum = el.querySelector('.svc-calc__sum'), range = el.querySelector('.svc-calc__range');
+var currency = el.querySelector('.svc-calc__cur');
 var out = el.querySelector('.svc-calc__price'), note = el.querySelector('.svc-calc__note');
 var calcGo = el.querySelector('.svc-calc__go');
 var go = calcGo || box.querySelector('.svc-estimate__go');
@@ -904,11 +910,13 @@ var EN = document.documentElement.lang === 'en';
 var fmt = function (n) { return EN ? n.toLocaleString('en-US') + '\u00a0₽' : n.toLocaleString('ru-RU').replace(/\s/g, '\u00a0') + '\u00a0₽'; };
 var digits = function (n) { return EN ? n.toLocaleString('en-US') : n.toLocaleString('ru-RU').replace(/\s/g, '\u00a0'); };
 function show(n, changed) {
+if (EN) currency.innerHTML = '₽' + U.svc.usdBadge(n);
 var low = K.min && n < K.min;
 if (low) n = K.min;
 range.setAttribute('aria-valuetext', fmt(Math.min(hi, n)));
 var price = n <= K.threshold ? K.fixed : Math.round(n * K.percent / 100);
-out.textContent = fmt(price);
+out.innerHTML = U.svc.priceText(fmt(price));
+U.svc.updateUsdPrices();
 note.textContent = T(low && K.minNote ? K.minNote : n <= K.threshold ? K.fixedNote : K.percentNote);
 if (go && (calcGo || changed)) {
 var t = String(T(K.ask) || '').replace('{budget}', fmt(n)).replace('{price}', fmt(price));

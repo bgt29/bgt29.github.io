@@ -22,15 +22,17 @@ var onPolicy = !!document.querySelector('[data-consent-page]');
 window.SITE_CONSENT = { enabled: !!ID, get: get };
 document.documentElement.setAttribute('data-metrika', ID ? 'on' : 'off');
 if (!ID) return;
+var temporaryChoice = null;
 function get() {
+if (temporaryChoice !== null) return temporaryChoice;
 try { return localStorage.getItem(KEY); } catch (e) { return null; }
 }
 function save(v) {
-try { localStorage.setItem(KEY, v); } catch (e) {}
+try { localStorage.setItem(KEY, v); temporaryChoice = null; } catch (e) { temporaryChoice = v; }
 }
 var loaded = false;
 document.addEventListener('site-pageview', function (e) {
-if (!loaded || !window.ym) return;
+if (!loaded || get() !== 'yes' || !window.ym) return;
 var from = e.detail && e.detail.from;
 window.ym(+ID, 'hit', location.href, from ? { title: document.title, referer: from } : { title: document.title });
 });
@@ -44,7 +46,7 @@ if (['telegram', 'vk', 'email'].indexOf(channel) < 0) return;
 window.ym(+ID, 'reachGoal', 'contact_' + channel, { page: location.pathname });
 });
 function loadMetrika() {
-if (loaded) return;
+if (loaded || get() !== 'yes') return;
 if (document.prerendering) {
 document.addEventListener('prerenderingchange', loadMetrika, { once: true });
 return;
@@ -126,8 +128,21 @@ decide(btn.getAttribute('data-consent'));
 var box = btn.closest('.cookie');
 if (box) hide(box);
 });
-var v = get();
-if (v === 'yes') loadMetrika();
-if (onPolicy) showState();
-else if (v !== 'yes' && v !== 'no') banner();
+function syncConsent() {
+var value = get();
+if (value === 'yes') loadMetrika();
+else if (loaded) { clearMetrika(); location.reload(); return; }
+showState();
+var box = document.querySelector('.cookie');
+if (value === 'yes' || value === 'no') {
+if (box) hide(box);
+} else if (!onPolicy && !box) banner();
+}
+window.addEventListener('storage', function (e) {
+if (e.storageArea !== localStorage || (e.key !== KEY && e.key !== null)) return;
+temporaryChoice = null;
+syncConsent();
+});
+window.addEventListener('pageshow', function (e) { if (e.persisted) syncConsent(); });
+syncConsent();
 })();

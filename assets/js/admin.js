@@ -1,6 +1,7 @@
 (function () {
 'use strict';
 if (self !== top) { document.body.replaceChildren(); return; }
+document.body.hidden = false;
 const $ = id => document.getElementById(id);
 const F = window.AdminFields, parse = window.AdminData.parse;
 const $desk=$('desk'), modal=$('dialog'), panel=$('dialog-body');
@@ -155,6 +156,10 @@ return /^([^\d]*?)(\d{1,3}(?:[ ,\u00a0\u202f]\d{3})+|\d+)(\s*([₽%])[^\d]*)$/u.
 }
 function field(parent,path,label,expand){
 const k=path.at(-1),obj=at(path.slice(0,-1)),v=obj[k];
+if (k === 'basePrice' && v === true && path.at(-3) === 'prices') {
+parent.append(el('p', 'Сумма берётся из поля «Цена» этой услуги.', 'hint'));
+return;
+}
 if(v!==null&&typeof v==='object'){
 if(!Array.isArray(v)&&(Object.hasOwn(v,'ru')||Object.hasOwn(v,'en'))&&Object.keys(v).every(s=>s==='ru'||s==='en')){
 if(!Object.hasOwn(v,lang)){
@@ -463,6 +468,68 @@ const block={type,title:{ru:'',en:''},text:{ru:'',en:''}};if(type==='image')bloc
 $('library-media').onclick=()=>{if(model)showMedia();};
 $('workspace').onclick=()=>{if(model)workspace();};
 $('home').onclick=goHome;$('crumb-home').onclick=goHome;
+function serviceWorks(root, service) {
+const works = model.config.portfolio.items;
+const byId = new Map(works.map(work => [work.id, work]));
+const label = id => {
+const work = byId.get(id);
+return work ? F.title(work.title, lang) || id : id;
+};
+const categoryWorks = works.filter(work => work.category === service.cat).map(work => work.id);
+const manual = Array.isArray(service.workIds);
+const ids = manual ? service.workIds : categoryWorks;
+const mode = button(manual ? 'Подбирать по категории' : 'Выбрать работы вручную', () => {
+if (manual) delete service.workIds;
+else service.workIds = categoryWorks.slice();
+noteChange();
+drawForm();
+root.querySelector('[data-works-mode]')?.focus();
+}, 'mini');
+mode.dataset.worksMode = '';
+root.append(el('p', manual
+? 'Работы показаны в указанном порядке в обеих языковых версиях услуги.'
+: 'Сайт автоматически подбирает работы из категории услуги.', 'hint'), mode);
+const list = el('ol');
+ids.forEach((id, index) => {
+const item = el('li', label(id), 'sub');
+if (manual) {
+arrows(item, ids, index, delta => {
+drawForm();
+root.querySelectorAll('[data-work-remove]')[index + delta]?.focus();
+});
+const remove = button('Убрать', () => {
+ids.splice(index, 1);
+noteChange();
+drawForm();
+const remaining = root.querySelectorAll('[data-work-remove]');
+const next = remaining[Math.min(index, remaining.length - 1)];
+(next || root.querySelector('[data-work-picker]'))?.focus();
+}, 'mini');
+remove.dataset.workRemove = '';
+remove.setAttribute('aria-label', 'Убрать: ' + label(id));
+item.append(remove);
+}
+list.append(item);
+});
+if (ids.length) root.append(list);
+else root.append(el('p', 'Связанных работ пока нет.', 'hint'));
+if (!manual) return;
+const choices = works.filter(work => work.id && !ids.includes(work.id));
+if (!choices.length) return;
+const picker = optionSelect([['', 'Выберите работу'], ...choices.map(work => [work.id, label(work.id)])], '');
+picker.dataset.workPicker = '';
+fieldLabel(root, 'Добавить из портфолио', picker);
+const addWork = button('Добавить работу', () => {
+if (!byId.has(picker.value) || ids.includes(picker.value)) return;
+ids.push(picker.value);
+noteChange();
+drawForm();
+(root.querySelector('[data-work-picker]') || root.querySelector('[data-works-mode]'))?.focus();
+}, 'mini');
+addWork.disabled = true;
+picker.onchange = () => { addWork.disabled = !picker.value; };
+root.append(addWork);
+}
 function drawForm(openPath){
 const root=$('form'),expanded=Array.from(root.querySelectorAll('details[open]'),e=>e.dataset.path);
 if(openPath)for(let i=1;i<=openPath.length;i++)expanded.push(JSON.stringify(openPath.slice(0,i)));
@@ -475,9 +542,10 @@ const main=group.first||keys.filter(k=>!skip.includes(k)).slice(0,8);
 const modular=['services','portfolio','articles'].includes(group.key);
 const prices=group.key==='services'?keys.filter(k=>/price|^calc$|^tariff/i.test(k)):[];
 const mainKeys=main.filter(k=>keys.includes(k)&&!prices.includes(k)&&(!modular||!['id','section','category'].includes(k)));
-const extra=keys.filter(k=>!skip.includes(k)&&!mainKeys.includes(k)&&!prices.includes(k)&&!['modules','galleryEdits','coverCaption'].includes(k));
+const extra=keys.filter(k=>!skip.includes(k)&&!mainKeys.includes(k)&&!prices.includes(k)&&!['modules','galleryEdits','coverCaption','workIds'].includes(k));
 const sections=[['main','Основное']];
 if(prices.length)sections.push(['prices','Цены']);
+if(group.key==='services')sections.push(['works','Примеры работ']);
 if(modular)sections.push(['blocks','Блоки страницы']);
 if(['portfolio','articles'].includes(group.key))sections.push(['photos','Фото']);
 if(extra.length||group.create)sections.push(['settings','Параметры']);
@@ -490,6 +558,7 @@ if(part==='main'||part==='prices'||part==='settings'){
 const fields=part==='main'?mainKeys:part==='prices'?prices:extra;
 fields.forEach(k=>field(root,path.concat(k),human(k),expanded));
 }
+if(part==='works')serviceWorks(root,row);
 if(part==='blocks')moduleEditor(root,row,path,expanded);
 if(part==='photos'){if(!row.id)root.append(el('p','Сначала укажите адрес страницы во вкладке «Параметры».','hint'));photosForm(root,row);const block=root.querySelector('[data-path="gallery"]');if(block)block.open=true;}
 if(part==='settings'&&group.create){const actions=el('div',undefined,'edit-actions');root.append(actions);if(row.id)actions.append(button('Настроить быстрый доступ',()=>workspace()));arrows(actions,rows(),selected,delta=>{selected+=delta;render();});actions.append(button('Удалить запись',()=>{if(confirm('Удалить «'+title(row,selected)+'» из черновика?')){rows().splice(selected,1);selected=Math.max(0,selected-1);editing=false;screen='list';noteChange();render();}},'mini danger'));}
@@ -611,8 +680,7 @@ if(stale||text!==model.text())throw Error('Проверьте изменения
 if(auth){
 const fresh=await remoteFile(auth);
 if(fresh.sha!==sha&&fresh.text!==text){stale=true;throw Error('Файл на GitHub изменился. Черновик сохранён. Скачайте его перед сбросом.');}
-const content=text;
-if(fresh.sha===sha){const r=await api(auth,{method:'PUT',body:JSON.stringify({message:'Обновление контента через редактор сайта',content:encode(content),branch:auth.branch,sha:sha})});sha=r.content.sha;}else sha=fresh.sha;text=content;
+if(fresh.sha===sha){const r=await api(auth,{method:'PUT',body:JSON.stringify({message:'Обновление контента через редактор сайта',content:encode(text),branch:auth.branch,sha:sha})});sha=r.content.sha;}else sha=fresh.sha;
 }else{
 if(!window.showOpenFilePicker)throw Error('Этот браузер поддерживает скачивание через «Скачать config.js».');
 const target=handle||(await showOpenFilePicker({multiple:false,types:[{description:'Конфиг сайта',accept:{'text/javascript':['.js']}}]}))[0];

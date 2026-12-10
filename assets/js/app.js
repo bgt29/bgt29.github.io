@@ -401,7 +401,7 @@ return '<a class="' + cls + ' fade" href="' + (LANG === 'en' ? '/en' : '') + '/a
 '</span><span class="' + cls + '__body">' +
 (a.date ? '<span class="' + dateCls + '">' + esc(month(a.date)) + '</span>' : '') +
 '<span class="' + cls + '__title">' + esc(typo(T(a.title))) + '</span>' +
-(description ? '<span class="art-card__text">' + esc(typo(description)) + '</span>' : '') +
+(description ? '<span class="art-card__text">' + priceText(typo(description)) + '</span>' : '') +
 '</span></a>';
 }
 function homeArticles() {
@@ -652,6 +652,65 @@ function svcPath(id) { return (LANG === 'en' ? '/en' : '') + '/services/' + id +
 function keepNum(s) {
 return String(s || '').replace(/(\d) (?=\d)/g, '$1 ').replace(/ (₽|%)/g, ' $1');
 }
+var usdRequest;
+var usdCacheKey = 'site-usd-rub';
+var usdRateUrl = 'https://www.cbr-xml-daily.ru/daily_json.js';
+var usdFormat = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+function usdBadge(rubles) {
+return LANG === 'en' && Number.isSafeInteger(rubles) && rubles > 0
+? ' <span class="svc-usd" data-usd-rubles="' + rubles + '" hidden></span>'
+: '';
+}
+function priceText(price) {
+var text = esc(price);
+if (LANG !== 'en') return text;
+return text.replace(/(?<![\d.,−-])(?<!\d[ \u00a0\u202f])(\d{1,3}(?:[, \u00a0\u202f]\d{3})+|\d+)[ \u00a0\u202f]*₽/gu,
+function (amount, number) {
+var badge = usdBadge(Number(number.replace(/[,\s]/g, '')));
+return badge ? '<span class="svc-currency">' + amount + badge + '</span>' : amount;
+});
+}
+function validUsd(record) {
+return record && Number.isFinite(record.rate) && record.rate > 0 &&
+Number.isFinite(record.date) && Math.abs(Date.now() - record.date) < 7 * 86400000;
+}
+function loadUsd() {
+var cached;
+try { cached = JSON.parse(localStorage.getItem(usdCacheKey)); } catch (_) {}
+if (validUsd(cached) && Date.now() - cached.fetched >= 0 && Date.now() - cached.fetched < 6 * 3600000) {
+return Promise.resolve(cached);
+}
+var controller = new AbortController();
+var timeout = setTimeout(function () { controller.abort(); }, 3500);
+return fetch(usdRateUrl, {
+credentials: 'omit', referrerPolicy: 'no-referrer', signal: controller.signal
+}).then(function (response) {
+if (!response.ok) throw new Error('Exchange rate unavailable');
+return response.json();
+}).then(function (body) {
+var usd = body.Valute && body.Valute.USD;
+var record = usd && { rate: usd.Value / usd.Nominal, date: Date.parse(body.Date), fetched: Date.now() };
+if (!validUsd(record)) throw new Error('Invalid exchange rate');
+try { localStorage.setItem(usdCacheKey, JSON.stringify(record)); } catch (_) {}
+return record;
+}).catch(function () {
+return validUsd(cached) ? cached : null;
+}).finally(function () { clearTimeout(timeout); });
+}
+function updateUsdPrices() {
+if (LANG !== 'en' || new URLSearchParams(location.search).has('prerender')) return;
+if (!document.querySelector('[data-usd-rubles][hidden]')) return;
+if (!usdRequest) usdRequest = loadUsd();
+usdRequest.then(function (record) {
+if (!record) return;
+document.querySelectorAll('[data-usd-rubles][hidden]').forEach(function (node) {
+var dollars = Number(node.dataset.usdRubles) / record.rate;
+node.textContent = '(≈ ' + (dollars < 0.5 ? '<$1' : usdFormat.format(dollars)) + ')';
+node.title = 'Approximate USD equivalent at the Bank of Russia rate. Price in RUB.';
+node.hidden = false;
+});
+});
+}
 function svcPrice(p) {
 var price = T(p.price), label = T(p.priceLabel);
 return price ? keepNum(label ? label + ' ' + price : price) : '';
@@ -664,12 +723,12 @@ function sellerName() {
 var h = C.hero || {}, parts = String(T(h.name) || '').trim().split(/\s+/), pat = T(h.patronymic);
 return parts.length === 2 ? parts[1] + ' ' + parts[0] + (pat ? ' ' + pat : '') : parts.join(' ');
 }
-function svcRows(items) {
+function svcRows(items, service) {
 return (items || []).map(function (i) {
-var price = keepNum(T(i.price));
+var price = keepNum(T(i.basePrice && service ? service.price : i.price));
 var kind = !price ? ' svc__price--deal' : /[a-zа-яё]/i.test(price.replace(/^(от|from)\s/i, '')) ? ' svc__price--text' : '';
 return '<li class="svc__row"><span class="svc__name">' + esc(keepNum(typo(T(i.name)))) + '</span>' +
-'<span class="svc__price' + kind + '">' + esc(price || UI.deal) + '</span></li>';
+'<span class="svc__price' + kind + '">' + priceText(price || UI.deal) + '</span></li>';
 }).join('');
 }
 function svcNotes(notes) {
@@ -765,8 +824,8 @@ return '<a class="svc-card fade" href="' + svcPath(p.id) + '">' +
 '<span class="svc-card__ic">' + icon(p.icon || 'check', 24) + '</span>' +
 '<span class="svc-card__body"><span class="svc-card__title">' + esc(typo(T(p.title))) + '</span>' +
 (T(p.short) ? '<span class="svc-card__text">' + esc(keepNum(typo(T(p.short)))) + '</span>' : '') +
-'<span class="svc-card__price' + (price ? '' : ' svc-card__price--deal') + '">' + esc(price || UI.deal) +
-(note ? '<span class="svc-card__price-note">' + esc(note) + '</span>' : '') +
+'<span class="svc-card__price' + (price ? '' : ' svc-card__price--deal') + '">' + priceText(price || UI.deal) +
+(note ? '<span class="svc-card__price-note">' + priceText(note) + '</span>' : '') +
 (includes ? '<span class="svc-price-includes">' + esc(includes) + '</span>' : '') + '</span></span>' +
 icon('arrow', 18, 'svc-card__go') + '</a>';
 }
@@ -856,6 +915,7 @@ a.title = o.title;
 a.setAttribute('aria-label', o.title);
 a.textContent = o.code;
 }
+var TAB_ORDER = ['home', 'portfolio', 'services', 'reviews'];
 function renderTabs() {
 var nav = slot('tabs');
 if (!nav) return;
@@ -868,10 +928,14 @@ return '<a class="tabs__item' + (on ? ' is-on' : '') + '" href="' + pathFor(LANG
 };
 nav.setAttribute('aria-label', UI.tabs);
 nav.classList.remove('has-pill', 'is-sliding');
-nav.innerHTML = tab('home', UI.tabLinks) +
-(HAS_WORKS ? tab('portfolio', T(P.title) || UI.tabWorks) : '') +
-(HAS_REVIEWS ? tab('reviews', UI.reviews) : '') +
-(HAS_SERVICES ? tab('services', T(C.services.title) || UI.services) : '') +
+var labels = {
+home: UI.tabLinks,
+portfolio: HAS_WORKS && (T(P.title) || UI.tabWorks),
+services: HAS_SERVICES && (T(C.services.title) || UI.services),
+reviews: HAS_REVIEWS && UI.reviews
+};
+nav.innerHTML = TAB_ORDER.filter(function (key) { return labels[key]; })
+.map(function (key) { return tab(key, labels[key]); }).join('') +
 '<span class="tabs__pill" aria-hidden="true"></span>';
 var n = nav.querySelectorAll('.tabs__item').length;
 nav.style.setProperty('--tabs', n);
@@ -952,7 +1016,6 @@ if (now && !nav.classList.contains('is-sliding')) snap(now);
 window.addEventListener('resize', again);
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(again);
 }
-var TAB_ORDER = ['home', 'portfolio', 'reviews', 'services'];
 function tabPageOf(pathname) {
 for (var i = 0; i < TAB_ORDER.length; i++) {
 var p = TAB_ORDER[i];
@@ -1051,6 +1114,7 @@ if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-cur
 movePill();
 renderFooter();
 renderLang();
+updateUsdPrices();
 Array.prototype.forEach.call(document.querySelectorAll('.fade:not(.is-in)'), function (el) {
 el.classList.add('is-in');
 });
@@ -1313,9 +1377,10 @@ initQr();
 window.SITE_UTIL = { esc: esc, typo: typo, asset: asset, icon: icon, brand: BRAND, askUrl: askUrl, cta: ctaPair,
 articles: artItems, artCard: artCard,
 page: PAGE, cat: CAT, work: WORK, svcId: SVC, art: ART,
-svc: { rows: svcRows, notes: svcNotes, order: svcOrder, seller: svcSeller, card: svcCard,
+svc: { priceText: priceText, usdBadge: usdBadge, updateUsdPrices: updateUsdPrices, rows: svcRows, notes: svcNotes, order: svcOrder, seller: svcSeller, card: svcCard,
 path: svcPath, keep: keepNum, price: svcPrice, shortRates: shortRates, review: reviewCard, deal: UI.deal } };
 if (PAGE !== 'home' && window.SITE_RENDER_WORKS) window.SITE_RENDER_WORKS();
+updateUsdPrices();
 initFade();
 initSwitch();
 initSwipe();
