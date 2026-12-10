@@ -149,6 +149,10 @@ const choices=article?[['Абзац',()=> ''],['Подзаголовок',()=>({
 choices.forEach(([label,make])=>parent.append(button(label,()=>{arr.push(make());noteChange();drawForm(path);},'mini')));
 }
 function blank(v){if(Array.isArray(v))return [];if(v&&typeof v==='object')return Object.fromEntries(Object.entries(v).map(([k,val])=>[k,blank(val)]));return typeof v==='number'?0:typeof v==='boolean'?false:'';}
+function priceParts(value) {
+if (typeof value !== 'string') return null;
+return /^([^\d]*?)(\d{1,3}(?:[ ,\u00a0\u202f]\d{3})+|\d+)(\s*([₽%])[^\d]*)$/u.exec(value);
+}
 function field(parent,path,label,expand){
 const k=path.at(-1),obj=at(path.slice(0,-1)),v=obj[k];
 if(v!==null&&typeof v==='object'){
@@ -179,7 +183,24 @@ if(!img.hidden)img.src=previewUrl('/'+value.replace(/^\//,''));
 });
 parent.append(button('Изменить изображение',()=>showMedia(url=>{obj[k]=url.replace(/^\//,'');noteChange();drawForm(path);})));
 }
+const peer = k === 'ru' ? 'en' : 'ru';
+const pairedPrice = path.at(-2) === 'price' && (k === 'en' || k === 'ru');
+const initial = pairedPrice && priceParts(v);
+const peerValue = pairedPrice && obj[peer];
+const translated = pairedPrice && priceParts(peerValue);
+if (initial && translated && initial[4] === translated[4]) {
+parent.append(el('span','При изменении суммы она обновится и во втором языке.','hint'));
+}
 input.addEventListener('input',()=>{
+if (initial && translated && initial[4] === translated[4]) {
+const updated = priceParts(input.value);
+const digits = amount => amount.replace(/[^0-9]/g,'');
+obj[peer] = peerValue;
+if (updated && updated[4] === initial[4] && digits(updated[2]) !== digits(initial[2])) {
+const number = digits(updated[2]).replace(/\B(?=(\d{3})+(?!\d))/g, peer === 'en' ? ',' : ' ');
+obj[peer] = translated[1] + number + translated[3];
+}
+}
 if(typeof v==='number'&&(input.value===''||!Number.isFinite(input.valueAsNumber))){input.setCustomValidity('Введите число');input.reportValidity();return;}
 input.setCustomValidity('');
 obj[k]=typeof v==='boolean'?input.checked:typeof v==='number'?input.valueAsNumber:input.value;
