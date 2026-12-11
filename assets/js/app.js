@@ -715,9 +715,14 @@ function svcPrice(p) {
 var price = T(p.price), label = T(p.priceLabel);
 return price ? keepNum(label ? label + ' ' + price : price) : '';
 }
+function serviceRowPrice(row, service) {
+return T(row.basePrice && service ? service.price : row.price);
+}
 function shortRates(p) {
-return (p.prices || []).filter(function (row) { return T(row.shortLabel) && T(row.price); })
-.map(function (row) { return keepNum(T(row.shortLabel) + ' ' + T(row.price)); });
+return (p.prices || []).flatMap(function (row) {
+var label = T(row.shortLabel), price = serviceRowPrice(row, p);
+return label && price ? [keepNum(label + ' ' + price)] : [];
+});
 }
 function sellerName() {
 var h = C.hero || {}, parts = String(T(h.name) || '').trim().split(/\s+/), pat = T(h.patronymic);
@@ -725,7 +730,7 @@ return parts.length === 2 ? parts[1] + ' ' + parts[0] + (pat ? ' ' + pat : '') :
 }
 function svcRows(items, service) {
 return (items || []).map(function (i) {
-var price = keepNum(T(i.basePrice && service ? service.price : i.price));
+var price = keepNum(serviceRowPrice(i, service));
 var kind = !price ? ' svc__price--deal' : /[a-zа-яё]/i.test(price.replace(/^(от|from)\s/i, '')) ? ' svc__price--text' : '';
 return '<li class="svc__row"><span class="svc__name">' + esc(keepNum(typo(T(i.name)))) + '</span>' +
 '<span class="svc__price' + kind + '">' + priceText(price || UI.deal) + '</span></li>';

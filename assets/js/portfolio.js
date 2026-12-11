@@ -577,7 +577,7 @@ return pages.find(function (page) { return page.id === id; });
 }).filter(Boolean);
 var head = function (t) { return '<h2 class="links__group fade">' + esc(t) + '</h2>'; };
 var price = S2.price(sp), priceNote = S2.keep(T(sp.heroPriceNote || sp.priceNote)), priceIncludes = T(sp.priceIncludes);
-var priceBadge = '<p class="svc-hero__price' + (price ? '' : ' svc-hero__price--deal') + '">' + S2.priceText(price || S2.deal) + '</p>';
+var priceBadge = !price && choices.length ? '' : '<p class="svc-hero__price' + (price ? '' : ' svc-hero__price--deal') + '">' + S2.priceText(price || S2.deal) + '</p>';
 if (priceNote) {
 priceBadge = '<div class="svc-hero__pricing">' + priceBadge +
 '<p class="svc-hero__price svc-hero__price--note">' + S2.priceText(priceNote) + '</p></div>';
