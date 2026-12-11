@@ -1019,7 +1019,11 @@ var now = nav.querySelector('.tabs__item.is-on');
 if (now && !nav.classList.contains('is-sliding')) snap(now);
 };
 window.addEventListener('resize', again);
-if (document.fonts && document.fonts.ready) document.fonts.ready.then(again);
+document.addEventListener('site-theme', again);
+if (document.fonts) {
+document.fonts.ready.then(again);
+document.fonts.addEventListener('loadingdone', again);
+}
 }
 function tabPageOf(pathname) {
 for (var i = 0; i < TAB_ORDER.length; i++) {

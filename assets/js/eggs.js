@@ -1,6 +1,7 @@
 (function () {
 'use strict';
 var C = window.SITE_CONFIG || {};
+var theme = window.SITE_THEME;
 var T = window.SITE_T || function (v) { return v && typeof v === 'object' ? (v.ru || '') : (v || ''); };
 var EN = window.SITE_LANG === 'en';
 var PRE = EN ? '/en' : '';
@@ -10,6 +11,9 @@ var UI = EN ? {
 rgbOn: 'RGB mode on 🌈', rgbOff: 'RGB mode off', rain: 'Baguette shower 🥖',
 term: 'Terminal', close: 'Close', input: 'Command', smaller: 'Smaller text', larger: 'Larger text',
 welcome: 'Baget terminal. Type <b>help</b> to see the commands.',
+eggCommand: 'eggs', eggTitle: 'Easter eggs', eggHelp: 'show your discoveries',
+eggLocked: 'Locked', eggFound: 'Found', eggHint: 'Hint · ',
+eggTheme: 'Phosphor theme', eggThemeReady: 'Site theme unlocked. Turn on Phosphor in Appearance or use the monitor icon above.',
 secret: 'There are a couple of secret commands too — find them yourself 😉',
 unknown: 'command not found: ', hint: 'Type help.',
 help: [['help', 'this list'], ['about', 'who I am'], ['links', 'all my links'], ['vpn', 'the VPN bot'],
@@ -48,6 +52,9 @@ notOurs: 'Not here — but there are our own games. Type games.'
 rgbOn: 'RGB-режим включён 🌈', rgbOff: 'RGB-режим выключен', rain: 'Багетопад 🥖',
 term: 'Терминал', close: 'Закрыть', input: 'Команда', smaller: 'Текст мельче', larger: 'Текст крупнее',
 welcome: 'Терминал Багета. Набери <b>help</b> — покажу команды.',
+eggCommand: 'пасхалки', eggTitle: 'Пасхалки', eggHelp: 'посмотреть находки',
+eggLocked: 'Закрыто', eggFound: 'Найдено', eggHint: 'Подсказка · ',
+eggTheme: 'Тема «Люминофор»', eggThemeReady: 'Открыта тема сайта «Люминофор». Включите её в настройках или кнопкой с монитором в шапке терминала.',
 secret: 'Есть и пара секретных команд — ищи сам 😉',
 unknown: 'команда не найдена: ', hint: 'Набери help.',
 help: [['help', 'эта подсказка'], ['about', 'кто я'], ['links', 'все мои ссылки'], ['vpn', 'VPN-бот'],
@@ -91,6 +98,48 @@ function read(k) { try { return localStorage.getItem(k); } catch (e) { return nu
 function store(k, v) {
 try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {}
 }
+var eggEntries = theme ? theme.eggs : [];
+function eggFound(id) { return theme.eggFound(id); }
+function eggCount() {
+return eggEntries.filter(function (egg) { return eggFound(egg.id); }).length;
+}
+function eggTitle(count) {
+return UI.eggTitle + ' · ' + count + (EN ? ' of ' : ' из ') + eggEntries.length;
+}
+function eggList(withAnswers) {
+var next = eggEntries.find(function (egg) { return !eggFound(egg.id); });
+var found = eggEntries.filter(function (egg) { return eggFound(egg.id); });
+var locked = eggEntries.length - found.length;
+var list = found.map(function (egg) {
+return '<li><span aria-hidden="true">✓</span> <span class="egg-checklist__sr">' + esc(UI.eggFound) + ' </span>' +
+esc(T(egg.title)) +
+(withAnswers && T(egg.how) ? '<p class="egg-checklist__answer">' + esc(T(egg.how)) + '</p>' : '') + '</li>';
+}).join('');
+return '<ul class="egg-checklist">' + list +
+(locked ? '<li class="egg-checklist__locked"><span aria-hidden="true">🔒</span> ' + esc(UI.eggLocked) + ' · ' + locked + '</li>' : '') +
+'</ul>' +
+(next && T(next.hint) ? '<p class="egg-checklist__hint">' + esc(UI.eggHint + T(next.hint)) + '</p>' : '');
+}
+function syncTerminalTheme() {
+if (!themeButton) return;
+themeButton.hidden = !theme || !theme.phosphorUnlocked();
+themeButton.setAttribute('aria-pressed', String(!!(theme && theme.state.phosphor)));
+}
+function syncEggProgress() {
+syncTerminalTheme();
+var block = document.querySelector('[data-site-egg-progress]');
+if (!block) return;
+var count = eggCount();
+block.hidden = count === 0;
+block.querySelector('[data-egg-count]').textContent = eggTitle(count);
+block.querySelector('[data-egg-list]').innerHTML = eggList(true);
+}
+function rememberEgg(id) {
+if (theme) theme.rememberEgg(id);
+}
+function eggCommand() {
+return '<button type="button" class="term__command" data-term-eggs>' + esc(UI.eggCommand) + '</button>';
+}
 var toastEl, toastTimer;
 function toast(text) {
 if (!toastEl) {
@@ -107,11 +156,13 @@ toastTimer = setTimeout(function () { toastEl.classList.remove('is-on'); }, 2400
 function setRgb(on, quiet) {
 root.classList.toggle('rgb', on);
 store('rgb', on ? '1' : null);
+if (on) rememberEgg('rgb');
 if (!quiet) toast(on ? UI.rgbOn : UI.rgbOff);
 }
 function toggleRgb() { setRgb(!root.classList.contains('rgb')); }
 if (read('rgb') === '1') setRgb(true, true);
 function rain() {
+rememberEgg('rain');
 toast(UI.rain);
 if (calm) return;
 var box = document.createElement('div');
@@ -139,7 +190,7 @@ nickTaps = now - nickLast < 1000 ? nickTaps + 1 : 1;
 nickLast = now;
 if (nickTaps >= 5) { nickTaps = 0; rain(); }
 });
-var term, out, input, hist = [], hi = 0, opened = Date.now();
+var term, out, input, themeButton, hist = [], hi = 0, opened = Date.now();
 function build() {
 term = document.createElement('div');
 term.className = 'term';
@@ -150,6 +201,8 @@ term.innerHTML =
 '<div class="term__bar">' +
 '<span class="term__dots" aria-hidden="true"><i></i><i></i><i></i></span>' +
 '<span class="term__title">baget@site: ~</span>' +
+'<button class="term__theme" type="button" hidden aria-pressed="false" aria-label="' + esc(UI.eggTheme) +
+'" title="' + esc(UI.eggTheme) + '">' + (theme ? theme.phosphorIcon : '') + '</button>' +
 '<button class="term__btn" type="button" data-zoom="-1" aria-label="' + esc(UI.smaller) + '" title="' + esc(UI.smaller) + '">−</button>' +
 '<button class="term__btn" type="button" data-zoom="1" aria-label="' + esc(UI.larger) + '" title="' + esc(UI.larger) + '">+</button>' +
 '<button class="term__close" type="button" aria-label="' + esc(UI.close) + '">×</button>' +
@@ -164,6 +217,12 @@ term.innerHTML =
 document.body.appendChild(term);
 out = term.querySelector('.term__out');
 input = term.querySelector('.term__in');
+themeButton = term.querySelector('.term__theme');
+themeButton.addEventListener('click', function () {
+if (theme && theme.togglePhosphor) theme.togglePhosphor(themeButton);
+else if (theme) theme.setPhosphor(!theme.state.phosphor);
+});
+syncTerminalTheme();
 term.querySelector('.term__line').addEventListener('submit', function (e) {
 e.preventDefault();
 run(input.value);
@@ -186,7 +245,10 @@ visualViewport.addEventListener('scroll', function () { place(); });
 }
 input.addEventListener('blur', settle);
 input.addEventListener('focus', settle);
-print(UI.welcome, 'is-dim');
+out.addEventListener('click', function (e) {
+if (e.target.closest('[data-term-eggs]')) run(UI.eggCommand);
+});
+print(UI.welcome + '<br>' + eggCommand() + ' · ' + esc(UI.eggHelp), 'is-dim');
 }
 var pos = null;
 var want = null;
@@ -323,14 +385,16 @@ grip.addEventListener('pointercancel', stop);
 function openTerminal() {
 if (!term) build();
 term.hidden = false;
+rememberEgg('terminal');
 place();
 setTimeout(function () { input.focus(); }, 30);
 }
 function closeTerminal() {
+gameRequest++;
 if (game) game.quit();
 if (term) term.hidden = true;
 }
-var game = null, gamesLoad = null;
+var game = null, gamesLoad = null, gameRequest = 0;
 var touch = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
 function loadGames() {
 if (window.SITE_GAMES) return Promise.resolve(window.SITE_GAMES);
@@ -349,7 +413,9 @@ return gamesLoad;
 function playGame(id) {
 if (busy) { print(UI.busy, 'is-dim'); return; }
 if (game) game.quit();
+var request = ++gameRequest;
 loadGames().then(function (G) {
+if (request !== gameRequest || term.hidden) return;
 game = G.start(id, {
 term: term,
 row: function () {
@@ -364,8 +430,12 @@ print(esc(line), 'is-ok');
 if (!touch) input.focus();
 }
 });
+if (!game) return;
+rememberEgg(id);
 if (touch) input.blur(); else input.focus();
-}, function () { print(UI.gameFail, 'is-err'); });
+}, function () {
+if (request === gameRequest && !term.hidden) print(UI.gameFail, 'is-err');
+});
 }
 function print(html, cls) {
 var row = document.createElement('div');
@@ -383,7 +453,7 @@ var ALIAS = {
 'обо мне': 'about', 'кто': 'about', 'whoami': 'about', 'о себе': 'about',
 'ссылки': 'links', 'впн': 'vpn', 'портфолио': 'portfolio', 'работы': 'portfolio', 'works': 'portfolio',
 'неофетч': 'neofetch', 'тема': 'theme', 'ргб': 'rgb',
-'о сайте': 'site', 'сайт': 'site', 'пасхалки': 'site', 'eggs': 'site',
+'о сайте': 'site', 'сайт': 'site', 'пасхалки': 'eggs',
 'игры': 'games', 'игра': 'games', 'game': 'games', 'играть': 'games', 'play': 'games',
 'раннер': 'runner', 'багет-раннер': 'runner', 'бег': 'runner', 'run': 'runner',
 'сборка': 'blocks', 'блоки': 'blocks', 'build': 'blocks',
@@ -397,7 +467,7 @@ var ALIAS = {
 'кальян': 'hookah', 'кальянчик': 'hookah', 'калик': 'hookah', 'shisha': 'hookah', 'наргиле': 'hookah',
 'привет': 'hello', 'hi': 'hello', 'хай': 'hello', 'здравствуй': 'hello'
 };
-var KNOWN = ['help', 'about', 'links', 'vpn', 'portfolio', 'site', 'games', 'runner', 'blocks', 'cable', 'notours',
+var KNOWN = ['help', 'about', 'links', 'vpn', 'portfolio', 'site', 'eggs', 'games', 'runner', 'blocks', 'cable', 'notours',
 'neofetch', 'theme', 'rgb', 'clear', 'exit',
 'sudo', 'rm', 'baget', 'coffee', 'tea', 'hookah', 'hello'];
 function resolve(low) {
@@ -436,6 +506,7 @@ case 'help':
 print(UI.help.map(function (r) {
 return '<span class="is-acc">' + esc((r[0] + '                    ').slice(0, 19)) + '</span>' + esc(r[1]);
 }).join('\n'));
+print(eggCommand() + ' · ' + esc(UI.eggHelp));
 print(UI.bilingual + '\n' + UI.secret, 'is-dim');
 return;
 case 'about':
@@ -467,6 +538,11 @@ print('→  ' + link(PRE + '/portfolio/', T(P.title) || 'Портфолио'));
 return;
 case 'site':
 print('→  ' + link(PRE + '/about-site/', UI.siteLink));
+return;
+case 'eggs':
+var count = eggCount();
+print('<b>' + esc(eggTitle(count)) + '</b>' + eggList(false) +
+(theme && theme.phosphorUnlocked() ? '<p class="egg-checklist__hint is-ok">' + esc(UI.eggThemeReady) + '</p>' : ''));
 return;
 case 'games':
 print(UI.games.map(function (r, i) {
@@ -501,9 +577,12 @@ case 'exit':
 closeTerminal();
 return;
 case 'sudo':
-print(/rm\s+-rf/.test(low) ? UI.rm : UI.sudo, 'is-err');
+var reply = /rm\s+-rf/.test(low) ? 'rm' : 'sudo';
+rememberEgg(reply);
+print(UI[reply], 'is-err');
 return;
 case 'rm':
+rememberEgg(word);
 print(UI.rm, 'is-err');
 return;
 case 'baget':
@@ -520,6 +599,7 @@ case 'hookah':
 if (busy) print(UI.busy, 'is-dim'); else hookah();
 return;
 case 'hello':
+rememberEgg(word);
 print(UI.hello, 'is-ok');
 return;
 }
@@ -529,11 +609,12 @@ function clamp01(x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
 function seg(t, a, b) { return clamp01((t - a) / (b - a)); }
 function ease(x) { return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; }
 function lerp(a, b, x) { return a + (b - a) * x; }
-function scene(svg) {
+function scene(id, svg) {
 var row = document.createElement('div');
 row.className = 'term__row term__scene';
 row.innerHTML = svg + '<div class="term__cap"></div>';
 out.appendChild(row);
+rememberEgg(id);
 out.scrollTop = out.scrollHeight;
 return row;
 }
@@ -571,7 +652,7 @@ var STEAM_S = 'c-4 -5 4 -8 0 -13 c-4 -5 4 -8 0 -13';
 function tea() {
 var u = 'egg' + (++seq);
 var CUP = 'M152 112 C152 138 166 152 178 152 L192 152 C204 152 218 138 218 112';
-var row = scene(
+var row = scene('tea',
 '<svg class="term__svg" viewBox="0 0 260 168" aria-hidden="true">' +
 '<defs>' +
 '<linearGradient id="' + u + 'p" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fdfbf6"/>' +
@@ -633,7 +714,7 @@ cap.textContent = t < 3.7 ? UI.pouring + '...'.slice(0, 1 + Math.floor(t * 3) % 
 }
 function coffee() {
 var u = 'egg' + (++seq);
-var row = scene(
+var row = scene('coffee',
 '<svg class="term__svg" viewBox="0 0 260 168" aria-hidden="true">' +
 '<defs>' +
 '<linearGradient id="' + u + 'm" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8d867b"/>' +
@@ -704,7 +785,7 @@ var VASE = 'M88 118 C88 128 62 132 62 150 C62 162 72 168 84 168 L106 168 C118 16
 var bubbles = '', rings = '';
 for (var i = 0; i < 6; i++) bubbles += '<circle class="bub" cx="95" cy="160" r="' + (1.4 + (i % 3) * .7) + '" fill="none" stroke="#dff3ff" stroke-width=".9"/>';
 for (i = 0; i < 3; i++) rings += '<ellipse class="ring" cx="230" cy="88" rx="4" ry="2" fill="none" stroke="#fff" stroke-width="3.2"/>';
-var row = scene(
+var row = scene('hookah',
 '<svg class="term__svg" viewBox="0 -14 260 194" aria-hidden="true">' +
 '<defs>' +
 '<linearGradient id="' + u + 'm" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8d867b"/>' +
@@ -810,13 +891,14 @@ var art = [
 '| |_) / ___ \\ |_| | |___  | |  ',
 '|____/_/   \\_\\____|_____| |_|  '
 ];
-var th = window.SITE_THEME, lv = th ? th.levels[th.state.level] : null, ac = th ? th.current() : null;
+var th = window.SITE_THEME, ac = th ? th.current() : null;
+var themeName = th ? T(th.state.phosphor ? th.phosphorName : th.levels[th.state.level].name) : '—';
 var links = (C.links || []).filter(function (l) { return T(l.url); }).length;
 var info = [
 ['user', T((C.hero || {}).name) + ' (' + T((C.hero || {}).nick) + ')'],
 ['host', location.host || 'localhost'],
 ['shell', 'baget-sh 1.0'],
-['theme', lv ? T(lv.name) : '—'],
+['theme', themeName],
 ['accent', ac ? T(ac.name) : '—'],
 ['lang', 'RU, EN'],
 ['links', String(links)],
@@ -843,5 +925,8 @@ e.preventDefault();
 e.stopPropagation();
 openTerminal();
 }, true);
+syncEggProgress();
+document.addEventListener('site-eggs', syncEggProgress);
+document.addEventListener('site-theme', syncTerminalTheme);
 window.SITE_EGGS = { rgb: toggleRgb, rain: rain, terminal: openTerminal };
 })();

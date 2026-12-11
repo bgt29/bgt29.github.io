@@ -102,7 +102,7 @@ terms: 'Условия', works: 'Работы', where: 'Где посмотре�
 allReviews: 'Все отзывы', faq: 'Частые вопросы', otherSvc: 'Другие услуги',
 order: 'Цены и как заказать',
 aboutSite: 'О сайте', siteFeatures: 'Что умеет', siteControls: 'Управление',
-siteEggs: 'Пасхалки', siteTech: 'Как сделан',
+siteTech: 'Как сделан',
 months: ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль',
 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'] },
 en: { portfolio: 'Portfolio', all: 'All', photo: 'photo', more: 'More in',
@@ -116,7 +116,7 @@ terms: 'Terms', works: 'Work', where: 'Where to see it', reviews: 'Reviews',
 allReviews: 'All reviews', faq: 'Questions', otherSvc: 'Other services',
 order: 'Prices and how to order',
 aboutSite: 'About this site', siteFeatures: 'Features', siteControls: 'Controls',
-siteEggs: 'Easter eggs', siteTech: 'How it’s built',
+siteTech: 'How it’s built',
 months: ['January', 'February', 'March', 'April', 'May', 'June', 'July',
 'August', 'September', 'October', 'November', 'December'] }
 }[LANG];
@@ -807,15 +807,10 @@ return '<li><span class="site-keys__k">' + esc(T(c.keys)) + '</span>' +
 }).join('') + '</ul>';
 }
 if ((SI.eggs || []).length) {
-sh += h2(UI.siteEggs) + (T(SI.eggsIntro) ? '<p class="site-note fade">' + esc(typo(T(SI.eggsIntro))) + '</p>' : '') +
-'<div class="faq site-eggs fade">' + SI.eggs.map(function (e) {
-return '<details class="faq__item"><summary class="faq__q">' +
-'<span class="site-egg__ic">' + U.icon(e.icon || 'sparkle', 20) + '</span>' +
-'<span class="site-egg__name"><span>' + esc(typo(T(e.title))) + '</span>' +
-'<span class="site-egg__hint">' + esc(typo(T(e.hint))) + '</span></span>' +
-U.icon('arrow', 16, 'faq__mark') + '</summary>' +
-'<p class="faq__a">' + esc(typo(T(e.how))) + '</p></details>';
-}).join('') + '</div>';
+sh += '<div class="faq site-egg-progress" data-site-egg-progress hidden>' +
+'<details class="faq__item"><summary class="faq__q">' +
+'<span data-egg-count></span>' + U.icon('arrow', 16, 'faq__mark') + '</summary>' +
+'<div class="faq__a" data-egg-list></div></details></div>';
 }
 if ((SI.tech || []).length) sh += h2(UI.siteTech) + tiles(SI.tech);
 box.innerHTML = sh;

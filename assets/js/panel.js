@@ -63,6 +63,18 @@ return String(s == null ? '' : s)
 function slot(n) { return document.querySelector('[data-bind="' + n + '"]'); }
 function fill(n, html) { var el = slot(n); if (el) el.innerHTML = html; }
 var range = panel.querySelector('.bright__input');
+var phosphor = document.createElement('button');
+phosphor.type = 'button';
+phosphor.className = 'panel__phosphor';
+phosphor.innerHTML = T.phosphorIcon + '<span>' + esc(tr(T.phosphorName)) + '</span>' +
+'<span class="panel__phosphor-tick" aria-hidden="true">✓</span>';
+slot('panel-title').parentElement.before(phosphor);
+phosphor.addEventListener('click', function () { T.togglePhosphor(phosphor); });
+function syncPhosphor() {
+phosphor.hidden = !T.phosphorUnlocked();
+phosphor.setAttribute('aria-pressed', String(T.state.phosphor));
+if (phosphor.hidden && document.activeElement === phosphor) btn.focus();
+}
 var title = tr(cfg.title) || UI.title;
 fill('panel-title', esc(title));
 fill('panel-accent-title', esc(tr(cfg.accentTitle) || UI.accent));
@@ -451,9 +463,10 @@ syncScale();
 function syncReset() {
 if (!resetBtn) return;
 var scaled = T.scale && T.scales && T.scales[T.scale()] !== 1;
-resetBtn.disabled = !(seasonSwitch.checked || selectedMode !== 'auto' || T.state.touched || scaled || document.documentElement.classList.contains('rgb'));
+resetBtn.disabled = !(seasonSwitch.checked || selectedMode !== 'auto' || T.state.touched || T.state.phosphor || scaled || document.documentElement.classList.contains('rgb'));
 }
 function refresh() {
+syncPhosphor();
 syncLevel();
 renderAccents();
 syncPicker();
@@ -472,41 +485,62 @@ window.addEventListener('storage', function (e) {
 if (e.key === offerKey && e.newValue === calendarPeriod()) closeOffer();
 });
 refresh();
-var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+var motion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
+var still = motion && motion.matches;
 var wave = null, waveAnim = null, pending = null;
 var FAST = 4;
-function morph(x, y, fn) {
-if (still || !document.startViewTransition) { fn(); return; }
+function morph(x, y, fn, fade) {
+if ((motion && motion.matches) || !document.startViewTransition) { fn(); return; }
 if (wave) {
-pending = { x: x, y: y, fn: fn };
+pending = { x: x, y: y, fn: fn, fade: fade };
 if (waveAnim) waveAnim.playbackRate = FAST;
 return;
 }
-run(x, y, fn);
+run(x, y, fn, fade);
 }
-function run(x, y, fn) {
+function run(x, y, fn, fade) {
 var root = document.documentElement;
 root.classList.add('vt-theme');
-var done = function () {
-wave = null; waveAnim = null;
-if (pending) { var p = pending; pending = null; run(p.x, p.y, p.fn); return; }
-root.classList.remove('vt-theme');
-};
-try { wave = document.startViewTransition(fn); }
-catch (e) { wave = null; root.classList.remove('vt-theme'); fn(); return; }
+root.classList.toggle('vt-theme-fade', !!fade);
+if (!fade) {
 var w = window.innerWidth, h = window.innerHeight;
 var r = Math.hypot(Math.max(x, w - x), Math.max(y, h - y));
+root.style.setProperty('--theme-origin', x + 'px ' + y + 'px');
+root.style.setProperty('--theme-radius', r + 'px');
+}
+function clear() {
+root.classList.remove('vt-theme', 'vt-theme-fade');
+root.style.removeProperty('--theme-origin');
+root.style.removeProperty('--theme-radius');
+}
+var done = function () {
+wave = null; waveAnim = null;
+clear();
+if (pending) { var p = pending; pending = null; morph(p.x, p.y, p.fn, p.fade); }
+};
+try { wave = document.startViewTransition(fn); }
+catch (e) { clear(); fn(); return; }
+if (!fade) {
 wave.ready.then(function () {
-waveAnim = root.animate({ clipPath: ['circle(0px at ' + x + 'px ' + y + 'px)', 'circle(' + r + 'px at ' + x + 'px ' + y + 'px)'] },
-{ duration: 720, easing: 'cubic-bezier(.45, .05, .2, 1)', pseudoElement: '::view-transition-new(root)' });
-if (pending) waveAnim.playbackRate = FAST;
+waveAnim = document.getAnimations().find(function (animation) { return animation.animationName === 'themeReveal'; });
+if (pending && waveAnim) waveAnim.playbackRate = FAST;
 }).catch(function () {});
+}
 wave.finished.then(done, done);
 }
 function center(el) {
 var b = el.getBoundingClientRect();
 return [b.left + b.width / 2, b.top + b.height / 2];
 }
+T.togglePhosphor = function (control) {
+var on = !T.state.phosphor;
+var c = center(control);
+var fontReady = on && document.fonts ? document.fonts.load('17px "IBM VGA 8x16"').catch(function () {}) : null;
+morph(c[0], c[1], function () {
+T.setPhosphor(on);
+return fontReady;
+}, true);
+};
 range.addEventListener('input', function () {
 var v = +range.value, b = range.getBoundingClientRect(), max = +range.max || 1;
 var x = b.left + 10.5 + (b.width - 21) * v / max;
@@ -567,6 +601,7 @@ if (n === 2) return;
 open(!isOpen);
 });
 document.addEventListener('site-theme', refresh);
+document.addEventListener('site-eggs', syncPhosphor);
 panel.addEventListener('click', function (e) { e.stopPropagation(); });
 document.addEventListener('click', function () { if (isOpen) open(false); });
 document.addEventListener('keydown', function (e) {

@@ -41,6 +41,12 @@ bg: [33, 45, 91], card: [34, 100, 98.5], text: [24, 26, 13], dim: [24, 19, 40], 
 { name: { ru: 'Дневная', en: 'Daylight' }, dark: false, glow: .5,
 bg: [36, 30, 95], card: [0, 0, 100], text: [24, 28, 12], dim: [24, 18, 38], faint: [24, 16, 52] }
 ];
+var PHOSPHOR_LEVEL = {
+name: { ru: 'Люминофор', en: 'Phosphor' }, dark: true, glow: .46,
+bg: [20, 30, 6], card: [20, 30, 11], text: [20, 45, 92],
+dim: [20, 28, 73], faint: [20, 25, 60]
+};
+var PHOSPHOR_ACCENT = { name: PHOSPHOR_LEVEL.name, accent: '#83e4ae', accent2: '#a6edc5' };
 var FALLBACK_ACCENTS = [
 { name: 'Терракота', accent: '#d9744f', accent2: '#e8a04b' }
 ];
@@ -123,7 +129,30 @@ var mode = ((window.SITE_CONFIG || {}).meta || {}).theme || 'auto';
 state.level = mode === 'dark' ? 1 : mode === 'light' ? 3 : systemLevel();
 }
 state.level = Math.max(0, Math.min(LEVELS.length - 1, state.level));
+var eggKey = 'site-egg-found-';
+var phosphorKey = 'site-theme-phosphor';
+var eggs = (((window.SITE_CONFIG || {}).siteInfo || {}).eggs || []).filter(function (egg) {
+return egg && egg.id;
+});
+var sessionFinds = new Set();
+function readFlag(key) {
+try { return localStorage.getItem(key) === '1'; } catch (e) { return false; }
+}
+function eggFound(id) { return sessionFinds.has(id) || readFlag(eggKey + id); }
+function phosphorUnlocked() {
+return eggs.length > 0 && eggs.every(function (egg) { return eggFound(egg.id); });
+}
+state.phosphor = readFlag(phosphorKey) && phosphorUnlocked();
+function savePhosphor(on) {
+state.phosphor = on;
+try {
+if (on) localStorage.setItem(phosphorKey, '1');
+else localStorage.removeItem(phosphorKey);
+} catch (e) {}
+}
+function themeChanged() { document.dispatchEvent(new Event('site-theme')); }
 function currentAccent() {
+if (state.phosphor) return PHOSPHOR_ACCENT;
 if (state.custom) return { name: 'Свой', accent: state.custom, accent2: state.custom };
 var list = accents();
 return list[Math.max(0, Math.min(list.length - 1, state.accent))] || list[0];
@@ -137,7 +166,7 @@ return [Math.round(h), Math.round(c[1] * calm * 10) / 10, c[2]];
 function apply() {
 var root = document.documentElement;
 var s = root.style;
-var lv = LEVELS[state.level];
+var lv = state.phosphor ? PHOSPHOR_LEVEL : LEVELS[state.level];
 var ac = currentAccent();
 var dark = lv.dark;
 var rgb = hexToRgb(ac.accent);
@@ -146,6 +175,7 @@ turn = grey ? 0 : hue(ac.accent) - BASE_HUE;
 var dist = Math.abs(((turn % 360) + 540) % 360 - 180);
 calm = 1 - (dark ? .4 : .12) * dist / 180;
 root.dataset.theme = dark ? 'dark' : 'light';
+root.toggleAttribute('data-phosphor', state.phosphor);
 s.setProperty('--bg', hsl(tone(lv.bg)));
 s.setProperty('--card', hsl(tone(lv.card)));
 s.setProperty('--card-hover', hsl(tone(lv.card), dark ? 4 : 1));
@@ -190,7 +220,27 @@ levels: LEVELS,
 accents: accents,
 state: state,
 apply: apply,
+phosphorName: PHOSPHOR_LEVEL.name,
+phosphorIcon: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" ' +
+'stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+'<rect x="3" y="4" width="18" height="13" rx="2.5"/><path d="m7 8 2.5 2.5L7 13m5 0h4m-7 7h6"/></svg>',
+phosphorUnlocked: phosphorUnlocked,
+eggs: eggs,
+eggFound: eggFound,
+rememberEgg: function (id) {
+if (eggFound(id)) return;
+try { localStorage.setItem(eggKey + id, '1'); } catch (e) { sessionFinds.add(id); }
+document.dispatchEvent(new Event('site-eggs'));
+},
+setPhosphor: function (on) {
+if (on && !phosphorUnlocked()) return;
+if (state.phosphor === on) return;
+savePhosphor(on);
+apply();
+themeChanged();
+},
 setLevel: function (i) {
+if (state.phosphor) savePhosphor(false);
 state.level = Math.max(0, Math.min(LEVELS.length - 1, i));
 state.ownLevel = true;
 save(); apply();
@@ -209,10 +259,26 @@ try { localStorage.removeItem('appearance'); } catch (e) {}
 var mode = ((window.SITE_CONFIG || {}).meta || {}).theme || 'auto';
 state.level = mode === 'dark' ? 1 : mode === 'light' ? 3 : systemLevel();
 state.accent = 0; state.custom = null; state.touched = false; state.ownLevel = false;
+var wasPhosphor = state.phosphor;
+savePhosphor(false);
 apply();
+if (wasPhosphor) themeChanged();
 }
 };
 apply();
+window.addEventListener('storage', function (e) {
+if (e.storageArea !== localStorage) return;
+var progressChanged = e.key === null || e.key.indexOf(eggKey) === 0;
+if (progressChanged || e.key === phosphorKey) {
+var on = readFlag(phosphorKey) && phosphorUnlocked();
+if (on !== state.phosphor) {
+state.phosphor = on;
+apply();
+themeChanged();
+}
+}
+if (progressChanged) document.dispatchEvent(new Event('site-eggs'));
+});
 var SCALES = [0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3];
 var scaleAt = SCALES.indexOf(1);
 try {
