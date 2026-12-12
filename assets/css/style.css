@@ -132,6 +132,8 @@ outline: 2px solid var(--accent);
 outline-offset: 3px;
 border-radius: 14px;
 }
+html.by-pointer { caret-color: transparent; }
+:where(:read-write) { caret-color: auto; }
 html.by-pointer :focus-visible:not(input, textarea, select) { outline: none; }
 .glow {
 position: fixed;
