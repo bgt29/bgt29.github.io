@@ -177,7 +177,7 @@ field.appendChild(p);
 }
 return field;
 }
-window.SITE_SEASONS = function (mode) {
+window.SITE_SEASONS = function (mode, onSeason) {
 var manual = seasons.indexOf(mode) !== -1;
 var layer = document.createElement('div');
 layer.className = 'season-decor';
@@ -193,6 +193,7 @@ var now = new Date();
 var season = manual ? mode : seasons[Math.floor(((now.getMonth() + 1) % 12) / 3)];
 if (season !== layer.dataset.season) {
 layer.dataset.season = season;
+if (onSeason) onSeason(season);
 layer.replaceChildren(corner(season));
 }
 var field = layer.querySelector('.season-field');

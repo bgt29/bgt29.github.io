@@ -6,6 +6,7 @@ const $ = id => document.getElementById(id);
 const F = window.AdminFields, parse = window.AdminData.parse;
 const $desk=$('desk'), modal=$('dialog'), panel=$('dialog-body');
 let group=F.groups[0], selected=0, lang='ru', editing=false, model, base='', key='', auth=null, sha='', handle=null;
+let githubRequest=null, leftGithub=false;
 let bridge=null, media=[], gallery={}, mediaUrls=[], previewStyle, timer, notification, dirty=false, busy=false, stored='', stale=false;
 try { sessionStorage.removeItem('admin-auth');localStorage.removeItem('admin-auth'); } catch(e) {   }
 const repoDefault='bgt29/bgt29.github.io';
@@ -607,7 +608,7 @@ uploads[mediaPath(x)]=await new Promise((ok,fail)=>{const reader=new FileReader(
 }
 if(!modal.open||!panel.contains(loading))return;
 const frame=el('iframe',undefined,'preview-loading');frame.title='Страница с вашими изменениями';frame.setAttribute('sandbox','allow-scripts');frame.src='/admin/preview.html';
-frame.onload=()=>frame.contentWindow.postMessage({type:'kb-preview',uploads,config:model.config,lang:lang,attrs:attrs,css:previewStyle,shell:nodes.map(n=>n.outerHTML).join(''),theme:matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'},'*');
+frame.addEventListener('load',()=>frame.contentWindow.postMessage({type:'kb-preview',uploads,config:model.config,lang:lang,attrs:attrs,css:previewStyle,shell:nodes.map(n=>n.outerHTML).join(''),theme:matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'},'*'),{once:true});
 const response=e=>{if(e.source!==frame.contentWindow)return;if(e.data?.type==='kb-preview-done'){loading.remove();frame.classList.remove('preview-loading');}if(e.data?.type==='kb-preview-error')loading.textContent='Не удалось показать страницу.';};
 window.addEventListener('message',response);modal.addEventListener('close',()=>{window.removeEventListener('message',response);frame.remove();},{once:true});panel.append(frame);
 }
@@ -669,9 +670,21 @@ panel.append(button(auth?'Сохранить в GitHub':'Записать в ф�
 }
 async function localFile(){const r=await fetch('/assets/js/config.js',{cache:'no-store'});if(!r.ok)throw Error('Не удалось загрузить конфиг сайта.');if(!bridge&&location.hostname==='127.0.0.1'&&r.headers.get('X-Local-Site-Editor')==='1'){const session=await (await fetch('/__editor/session',{cache:'no-store'})).json();bridge=session.token;media=await AdminMedia.list();}return r.text();}
 async function api(a,options={}){
+if(!window.isSecureContext||leftGithub||!a.token)throw Error('Откройте редактор по HTTPS или на этом компьютере через 127.0.0.1 и подключите GitHub заново.');
 const url='https://api.github.com/repos/'+a.repo+'/contents/assets/js/config.js'+(options.method?'':'?ref='+encodeURIComponent(a.branch));
-const r=await fetch(url,{...options,cache:'no-store',credentials:'omit',redirect:'error',headers:{Authorization:'Bearer '+a.token,Accept:'application/vnd.github+json','Content-Type':'application/json'}});
-if(!r.ok){const e=new Error(({401:'Ключ недействителен или истёк.',403:'GitHub отказал в доступе. Проверьте права ключа.',404:'Файл, ветка или репозиторий недоступны.',409:'На GitHub уже другая версия файла.',422:'GitHub отклонил изменение. Проверьте права и версию ветки.'})[r.status]||'GitHub ответил '+r.status);e.status=r.status;throw e;}return r.json();
+const controller=new AbortController();
+githubRequest={controller,account:a};
+const timeout=setTimeout(()=>controller.abort(),30000);
+try{
+const r=await fetch(url,{...options,signal:controller.signal,cache:'no-store',credentials:'omit',redirect:'error',headers:{Authorization:'Bearer '+a.token,Accept:'application/vnd.github+json','Content-Type':'application/json'}});
+if(!r.ok){const e=new Error(({401:'Ключ недействителен или истёк.',403:'GitHub отказал в доступе. Проверьте права ключа.',404:'Файл, ветка или репозиторий недоступны.',409:'На GitHub уже другая версия файла.',422:'GitHub отклонил изменение. Проверьте права и версию ветки.'})[r.status]||'GitHub ответил '+r.status);e.status=r.status;throw e;}
+return await r.json();
+}catch(error){
+if(controller.signal.aborted||error instanceof TypeError){
+throw Error(options.method?'Не удалось подтвердить запись в GitHub. Повторите сохранение, редактор сначала сверит файл с веткой.':'Нет ответа от GitHub. Проверьте подключение и повторите попытку.');
+}
+throw error;
+}finally{clearTimeout(timeout);githubRequest=null;}
 }
 async function remoteFile(a){const f=await api(a);if(!f.sha||typeof f.content!=='string')throw Error('GitHub не вернул содержимое файла.');return {sha:f.sha,text:new TextDecoder().decode(Uint8Array.from(atob(f.content),c=>c.charCodeAt(0)))};}
 function encode(s){const bytes=new TextEncoder().encode(s);let raw='';for(let i=0;i<bytes.length;i+=16000)raw+=String.fromCharCode(...bytes.subarray(i,i+16000));return btoa(raw);}
@@ -705,21 +718,26 @@ else target[k]=b;
 }
 function account(){
 dialog('Подключение к GitHub');
+if(!window.isSecureContext){
+problem('Подключение GitHub доступно по HTTPS или на этом компьютере через 127.0.0.1.');
+return;
+}
 if(auth){const history=el('a','История версий на GitHub ↗');history.href='https://github.com/'+auth.repo+'/commits/'+encodeURIComponent(auth.branch)+'/assets/js/config.js';history.target='_blank';history.rel='noopener';panel.append(el('p',auth.repo+' · '+auth.branch),history,button('Отключиться',()=>run(async()=>{persist();auth=null;sha='';handle=null;location.reload();})));return;}
-panel.append(el('p','Ключ с правом Contents на репозиторий нужен только для записи. Он хранится до обновления страницы.','hint'));
-const token=fieldLabel(panel,'Ключ доступа',el('input'));token.type='password';token.autocomplete='off';
+panel.append(el('p','Ключ с правом Contents на репозиторий нужен только для записи. Он хранится в памяти до выхода, обновления или ухода со страницы.','hint'));
+const token=fieldLabel(panel,'Ключ доступа',el('input'));token.type='password';token.autocomplete='off';token.spellcheck=false;
 modal.addEventListener('close',()=>{token.value='';},{once:true});
 const repo=fieldLabel(panel,'Репозиторий',el('input'));repo.value=repoDefault;
 const branch=fieldLabel(panel,'Ветка',el('input'));branch.value='main';
 panel.append(button('Подключиться',()=>run(async()=>{
 const a={token:token.value.trim(),repo:repo.value.trim(),branch:branch.value.trim()};
 if(!a.token||!a.branch||!/^[\w.-]+\/[\w.-]+$/.test(a.repo))throw Error('Заполните ключ, ветку и репозиторий в формате владелец/название.');
+token.value='';
 const f=await remoteFile(a);parse(f.text);persist();
 const scope=a.repo+'/'+a.branch,transfer=dirty&&!stale&&JSON.stringify(parse(base).config)===JSON.stringify(parse(f.text).config);
 const old=transfer?JSON.stringify(model.config):null;
 openData(f.text,scope);auth=a;sha=f.sha;handle=null;
 if(old&&!dirty){reconcile(model.config,JSON.parse(old));noteChange();persist();}
-token.value='';modal.close();render();notify('Подключено к выбранной ветке.');
+modal.close();render();notify('Подключено к выбранной ветке.');
 }),'primary'));
 }
 $('preview').onclick=()=>preview().catch(e=>problem(e.message));
@@ -728,7 +746,23 @@ $('close').onclick=()=>modal.close();modal.oncancel=e=>{if(busy)e.preventDefault
 $('back').onclick=()=>{editing=false;screen='list';render();$('find').focus();};
 $('record-title').tabIndex=-1;
 for(const l of ['ru','en'])$(l).onclick=()=>{lang=l;render();};
-window.addEventListener('pagehide',persist);
+window.addEventListener('pagehide',()=>{
+const field=panel.querySelector('input[type=password]');
+if(field)field.value='';
+if(auth||githubRequest){
+leftGithub=true;
+if(auth)auth.token='';
+if(githubRequest){
+githubRequest.account.token='';
+githubRequest.controller.abort();
+}
+document.body.hidden=true;
+}
+persist();
+});
+window.addEventListener('pageshow',event=>{
+if(event.persisted&&leftGithub)location.reload();
+});
 window.addEventListener('beforeunload',event=>{
 if(dirty){persist();if(stale||!stored){event.preventDefault();event.returnValue='';}}
 });

@@ -75,6 +75,48 @@ phosphor.hidden = !T.phosphorUnlocked();
 phosphor.setAttribute('aria-pressed', String(T.state.phosphor));
 if (phosphor.hidden && document.activeElement === phosphor) btn.focus();
 }
+function reserveLabelSpace() {
+var groups = Array.from(document.querySelectorAll(
+'.about, .bio__chips, .tile__chips, .tile__chips .chip, .feat__title, .feat__sub, .footer__more, .footer__bug, .cookie__text'
+));
+function heights(font) {
+groups.forEach(function (el) {
+el.style.fontFamily = font || (el.matches('.feat__title') ? '"Unbounded", var(--regular-font)' : 'var(--regular-font)');
+});
+return groups.map(function (el) { return parseFloat(getComputedStyle(el).height) || 0; });
+}
+groups.forEach(function (el) { el.style.minHeight = ''; });
+var standard = heights();
+var retro = heights('var(--phosphor-font)');
+groups.forEach(function (el, i) {
+el.style.fontFamily = '';
+if (retro[i] !== standard[i]) el.style.minHeight = Math.ceil(Math.max(retro[i], standard[i])) + 'px';
+});
+}
+function watchLabelSpace() {
+if (!T.phosphorUnlocked()) return;
+document.removeEventListener('site-eggs', watchLabelSpace);
+var pending;
+function schedule() {
+cancelAnimationFrame(pending);
+pending = requestAnimationFrame(reserveLabelSpace);
+}
+document.fonts.load('17px "IBM VGA 8x16"').then(function () {
+document.fonts.ready.then(schedule);
+}).catch(schedule);
+window.addEventListener('resize', schedule);
+document.addEventListener('site-pageview', schedule);
+var page = document.querySelector('main.page');
+if (page && window.ResizeObserver) {
+var width;
+new ResizeObserver(function (entries) {
+var next = entries[0].contentRect.width;
+if (next !== width) { width = next; schedule(); }
+}).observe(page);
+}
+}
+document.addEventListener('site-eggs', watchLabelSpace);
+watchLabelSpace();
 var title = tr(cfg.title) || UI.title;
 fill('panel-title', esc(title));
 fill('panel-accent-title', esc(tr(cfg.accentTitle) || UI.accent));
@@ -335,6 +377,20 @@ seasonStatus.className = 'panel__season-status';
 seasonStatus.setAttribute('role', 'status');
 seasonRow.after(modeSlot, seasonStatus);
 var seasonLoader = null, stopSeason = null, mountedMode = null;
+var seasonScript = (document.currentScript && document.currentScript.dataset.seasonal) || '/assets/js/seasonal.js';
+var favicon = document.querySelector('link[rel="icon"][type="image/svg+xml"]');
+var baseIcon = favicon && favicon.getAttribute('href');
+var activeSeason = null;
+function syncFavicon() {
+if (!favicon) return;
+var name = T.state.phosphor ? 'phosphor' : activeSeason;
+var href = name ? '/assets/img/favicon-' + name + '.svg' : baseIcon;
+if (favicon.getAttribute('href') !== href) favicon.setAttribute('href', href);
+}
+function setActiveSeason(season) {
+activeSeason = season;
+syncFavicon();
+}
 function selectMode(id) {
 var i = modeIds.indexOf(id);
 if (i < 0) i = 0;
@@ -377,17 +433,18 @@ syncReset();
 if (!on) {
 if (stopSeason) stopSeason();
 stopSeason = null;
+setActiveSeason(null);
 return;
 }
 if (window.SITE_SEASONS) {
 if (!stopSeason || mountedMode !== selectedMode) {
 if (stopSeason) stopSeason();
 mountedMode = selectedMode;
-stopSeason = window.SITE_SEASONS(mountedMode);
+stopSeason = window.SITE_SEASONS(mountedMode, setActiveSeason);
 }
 } else if (!seasonLoader) {
 seasonLoader = document.createElement('script');
-seasonLoader.src = '/assets/js/seasonal.js';
+seasonLoader.src = seasonScript;
 seasonLoader.onload = function () {
 if (seasonSwitch.checked && window.SITE_SEASONS) setSeason(true, false);
 };
@@ -466,6 +523,7 @@ var scaled = T.scale && T.scales && T.scales[T.scale()] !== 1;
 resetBtn.disabled = !(seasonSwitch.checked || selectedMode !== 'auto' || T.state.touched || T.state.phosphor || scaled || document.documentElement.classList.contains('rgb'));
 }
 function refresh() {
+syncFavicon();
 syncPhosphor();
 syncLevel();
 renderAccents();
@@ -533,19 +591,21 @@ var b = el.getBoundingClientRect();
 return [b.left + b.width / 2, b.top + b.height / 2];
 }
 T.togglePhosphor = function (control) {
+if (pending && pending.fade) { pending = null; return; }
 var on = !T.state.phosphor;
 var c = center(control);
 var fontReady = on && document.fonts ? document.fonts.load('17px "IBM VGA 8x16"').catch(function () {}) : null;
 morph(c[0], c[1], function () {
-T.setPhosphor(on);
+T.setPhosphor(!T.state.phosphor);
 return fontReady;
 }, true);
 };
-range.addEventListener('input', function () {
-var v = +range.value, b = range.getBoundingClientRect(), max = +range.max || 1;
+function chooseLevel(v) {
+var b = range.getBoundingClientRect(), max = +range.max || 1;
 var x = b.left + 10.5 + (b.width - 21) * v / max;
 morph(x, b.top + b.height / 2, function () { T.setLevel(v); refresh(); });
-});
+}
+range.addEventListener('input', function () { chooseLevel(+range.value); });
 panel.addEventListener('click', function (e) {
 var c = e.target.closest && e.target.closest('[data-custom]');
 if (c) {
@@ -561,7 +621,9 @@ refresh();
 return;
 }
 var b = e.target.closest && e.target.closest('[data-accent]');
-if (!b) return;
+if (b) chooseAccent(b);
+});
+function chooseAccent(b) {
 var i = +b.dataset.accent, dot = b.querySelector('.accent__dot') || b, c = center(dot);
 morph(c[0], c[1], function () {
 T.setAccent(i);
@@ -570,7 +632,7 @@ refresh();
 var now = panel.querySelector('[data-accent="' + i + '"]');
 if (now) now.classList.add('just-on');
 });
-});
+}
 var isOpen = false, tOpen = 0, tClose = 0;
 function open(yes) {
 isOpen = yes;
@@ -603,7 +665,33 @@ open(!isOpen);
 document.addEventListener('site-theme', refresh);
 document.addEventListener('site-eggs', syncPhosphor);
 panel.addEventListener('click', function (e) { e.stopPropagation(); });
-document.addEventListener('click', function () { if (isOpen) open(false); });
+function inside(el, event) {
+var r = el.getBoundingClientRect();
+return event.clientX >= r.left && event.clientX < r.right &&
+event.clientY >= r.top && event.clientY < r.bottom;
+}
+document.addEventListener('mousedown', function (e) {
+if (wave && e.button === 0 && e.target === document.documentElement) e.preventDefault();
+});
+document.addEventListener('click', function (e) {
+if (!isOpen) return;
+if (e.target === document.documentElement && e.detail && inside(panel, e)) {
+if (inside(phosphor, e)) return T.togglePhosphor(phosphor);
+if (inside(range, e)) {
+var dots = panel.querySelectorAll('[data-bind="panel-dots"] .bright__dot');
+var nearest = Infinity, level = +range.value;
+dots.forEach(function (dot, i) {
+var distance = Math.abs(center(dot)[0] - e.clientX);
+if (distance < nearest) { nearest = distance; level = i; }
+});
+return chooseLevel(level);
+}
+var accent = Array.from(panel.querySelectorAll('[data-accent]')).find(function (el) { return inside(el, e); });
+if (accent) chooseAccent(accent);
+return;
+}
+open(false);
+});
 document.addEventListener('keydown', function (e) {
 if (e.key === 'Escape' && isOpen) { open(false); btn.focus(); }
 });

@@ -24,13 +24,23 @@ var q = Object.keys(params).filter(function (k) { return params[k]; }).map(funct
 return k + '=' + encodeURIComponent(params[k]);
 });
 q.push('rnd=' + Math.random().toString(36).slice(2));
-new Image().src = END + '?' + q.join('&');
+var pixel = new Image();
+pixel.referrerPolicy = 'no-referrer';
+pixel.src = END + '?' + q.join('&');
+}
+function referrer(raw) {
+if (!raw) return '';
+try {
+var url = new URL(raw, location.href);
+if (!/^https?:$/.test(url.protocol)) return '';
+return url.origin === location.origin ? url.origin + url.pathname : url.origin;
+} catch (err) { return ''; }
 }
 function view(from) {
 send({
-p: location.pathname + location.search,
+p: location.pathname,
 t: document.title,
-r: typeof from === 'string' ? from : document.referrer,
+r: referrer(typeof from === 'string' ? from : document.referrer),
 s: [screen.width, screen.height, window.devicePixelRatio || 1].join(',')
 });
 }
@@ -60,7 +70,7 @@ else if (/^\/avito\/?$/.test(u.pathname)) name = 'avito';
 if (!name) return;
 send({
 p: name,
-t: (a.getAttribute('aria-label') || a.innerText || a.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 100),
+t: name === 'mailto' ? 'Email' : (a.getAttribute('aria-label') || a.innerText || a.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 100),
 e: 'true'
 });
 }, true);
