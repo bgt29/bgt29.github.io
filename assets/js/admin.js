@@ -423,14 +423,14 @@ return rowKeys.get(row);
 }
 function syncRoute(mode){
 const slug=editing&&rows()[selected]?recordKey(rows()[selected],selected):'';
-const hash='#'+(screen==='home'?'home':group.key+(slug?'/'+encodeURIComponent(slug):'')+
+const hash='#'+((screen==='home'||screen==='stats')?screen:group.key+(slug?'/'+encodeURIComponent(slug):'')+
 (slug&&group.key==='portfolio'&&part==='review'?'/review':''));
 if(location.hash!==hash)history[mode==='replace'?'replaceState':'pushState'](null,'',hash);
 }
 function restoreRoute(){
 const [section,encoded,tab]=location.hash.slice(1).split('/');
 const g=F.groups.find(item=>item.key===section);
-if(!g){editing=false;screen='home';}
+if(!g){editing=false;screen=section==='stats'?'stats':'home';}
 else{
 group=g;let slug='';try{slug=decodeURIComponent(encoded||'');}catch{}
 const index=slug?rows().findIndex((row,i)=>slug.startsWith('~')?rowKeys.get(row)===slug:recordKey(row,i)===slug):-1;
@@ -524,11 +524,11 @@ b.append(el('strong',String(countRecords(g))));root.append(b);
 }
 function drawNav(){
 const nav=$('sections');nav.replaceChildren();
-$('menu').textContent=(screen==='home'?'Разделы':group.name)+' ▾';
+$('menu').textContent=(screen==='home'||screen==='stats'?'Разделы':group.name)+' ▾';
 F.groups.forEach(g=>{
 const b=button(g.name,()=>openGroup(g));
 b.append(el('small',String(countRecords(g))));
-if(group===g&&screen!=='home'){b.classList.add('active');b.setAttribute('aria-current','page');}
+if(group===g&&screen!=='home'&&screen!=='stats'){b.classList.add('active');b.setAttribute('aria-current','page');}
 nav.append(b);
 });
 }
@@ -537,6 +537,9 @@ function render(mode){
 if(editing)screen='card';else if(screen==='card')screen='list';
 $desk.setAttribute('aria-busy','false');$desk.classList.toggle('editing',editing);$desk.dataset.screen=screen;
 $('overview').hidden=screen!=='home';$('home').setAttribute('aria-current',screen==='home'?'page':'false');
+$('traffic').hidden=screen!=='stats';
+$('traffic-open').setAttribute('aria-current',screen==='stats'?'page':'false');
+window.AdminStats.setActive(screen==='stats');
 drawNav();$('section-title').textContent=group.name;$('section-title').tabIndex=-1;
 $('back').textContent=group.name;$('add').hidden=!group.create;
 $('add').textContent=({services:'Добавить услугу',portfolio:'Добавить работу',articles:'Добавить статью',reviews:'Добавить отзыв',links:'Добавить ссылку'})[group.key]||'Добавить';
@@ -967,6 +970,7 @@ b.append(el('strong',String(countRecords(g))));list.append(b);
 }
 panel.append(list);list.querySelector('button').focus();
 };
+$('traffic-open').onclick=()=>{if(model){screen='stats';editing=false;render();$('traffic-heading').focus();}};
 $('home').onclick=goHome;$('crumb-home').onclick=goHome;
 function serviceWorks(root, service) {
 const works = model.config.portfolio.items;

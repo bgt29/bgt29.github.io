@@ -67,6 +67,9 @@ try { path = decodeURIComponent(path); } catch (err) {}
 name = bare(u.hostname) + path.replace(/\/+$/, '');
 }
 else if (/^\/avito\/?$/.test(u.pathname)) name = 'avito';
+if (a.hasAttribute('data-contact-channel') && /^\/(en\/)?services\/[a-z0-9-]+\/?$/.test(location.pathname)) {
+send({ p: 'contact:' + location.pathname, t: 'Связь со страницы услуги', e: 'true' });
+}
 if (!name) return;
 send({
 p: name,

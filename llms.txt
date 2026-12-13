@@ -79,6 +79,10 @@ English version: https://kirillbuldakov.ru/en/
 - [Раздел новостей для «Онлайн-Сервис»](https://kirillbuldakov.ru/portfolio/sites/os24-news/): 2026-08
 - [Интернет-магазин экипировки для бокса «Аргументы»](https://kirillbuldakov.ru/portfolio/sites/argumenty/)
 
+## Портфолио: Приложения
+- [Bitrix Grabber для отбора заявок](https://kirillbuldakov.ru/portfolio/apps/bitrix-grabber/): 2026-09
+- [Управление лицензиями Bitrix Grabber](https://kirillbuldakov.ru/portfolio/apps/bitrix-grabber-licenses/): 2026-09
+
 ## Портфолио: Внедрение ИИ
 - [ИИ-ассистент для мясного магазина](https://kirillbuldakov.ru/portfolio/ai/meat-shop-ai/): 2026-10
 

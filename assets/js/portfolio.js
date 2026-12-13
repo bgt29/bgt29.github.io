@@ -91,7 +91,7 @@ var LANG = window.SITE_LANG;
 var PHOTOS = window.SITE_PHOTOS || {};
 var PRE = LANG === 'en' ? '/en' : '';
 var UI = {
-ru: { portfolio: 'Портфолио', all: 'Все', photo: 'фото', more: 'Ещё в разделе',
+ru: { portfolio: 'Портфолио', all: 'Все', photo: 'фото', more: 'Похожие работы',
 prev: 'Пролистать назад', next: 'Пролистать вперёд',
 prevPhoto: 'Предыдущее фото', nextPhoto: 'Следующее фото',
 site: 'Открыть сайт', learn: 'Подробнее', path: 'Где вы на сайте',
@@ -105,7 +105,7 @@ aboutSite: 'О сайте', siteFeatures: 'Что умеет', siteControls: 'У
 siteTech: 'Как сделан',
 months: ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль',
 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'] },
-en: { portfolio: 'Portfolio', all: 'All', photo: 'photo', more: 'More in',
+en: { portfolio: 'Portfolio', all: 'All', photo: 'photo', more: 'Similar work',
 prev: 'Scroll back', next: 'Scroll forward',
 prevPhoto: 'Previous photo', nextPhoto: 'Next photo',
 site: 'Open website', learn: 'Learn more', path: 'You are here',
@@ -143,6 +143,24 @@ if (da !== db) return da < db ? 1 : -1;
 return a.i - b.i;
 })
 .map(function (x) { return x.w; });
+function similar(work, list) {
+function terms(item) {
+var title = item.title.ru || item.title;
+return new Set(String(title).toLowerCase().match(/[a-zа-яё0-9]{3,}/g) || []);
+}
+function parts(item) {
+return (item.specs || []).filter(function (s) { return s && s.part && s.name; })
+.map(function (s) { return s.part + ':' + (s.name.ru || s.name); });
+}
+var words = terms(work), specs = new Set(parts(work));
+return list.map(function (item) {
+var score = work.relatedService && work.relatedService === item.relatedService ? 5 : 0;
+terms(item).forEach(function (word) { if (words.has(word)) score++; });
+parts(item).forEach(function (part) { if (specs.has(part)) score += 2; });
+return { item: item, score: score };
+}).sort(function (a, b) { return b.score - a.score; })
+.slice(0, 3).map(function (match) { return match.item; });
+}
 function inCat(id) { return items.filter(function (w) { return w.category === id; }); }
 function photosOf(w) { return window.SITE_GALLERY(w, LANG, PHOTOS); }
 function candidates(photo) {
@@ -402,12 +420,16 @@ U.icon('arrow', 16, 'faq__mark') + '</summary>' +
 }
 var portfolioName = T(P.title) || UI.portfolio;
 if (U.page === 'portfolio') {
+var jumps = [];
 var shelves = cats.map(function (c) {
 var list = inCat(c.id);
-if (list.length) return shelf(c.id, list, catName[c.id], urlCat(c.id));
-return P.showEmpty === true || catMore[c.id].length ? soonShelf(c.id, catName[c.id]) : '';
+if (!list.length && P.showEmpty !== true && !catMore[c.id].length) return '';
+jumps.push('<a class="svc-links__item" href="#shelf-' + esc(c.id) + '">' + esc(catName[c.id]) + '</a>');
+return list.length ? shelf(c.id, list, catName[c.id], urlCat(c.id)) : soonShelf(c.id, catName[c.id]);
 }).join('');
-box.innerHTML = shelves ? shelves + orderEnd() : '<p class="works__empty fade">' + esc(UI.empty) + '</p>';
+var nav = jumps.length > 1 ? '<nav class="svc-links svc-jumps" aria-label="' +
+(LANG === 'en' ? 'Portfolio categories' : 'Разделы портфолио') + '">' + jumps.join('') + '</nav>' : '';
+box.innerHTML = shelves ? nav + shelves + orderEnd() : '<p class="works__empty fade">' + esc(UI.empty) + '</p>';
 }
 function soonShelf(id, title) {
 var rest = catMore[id].filter(function (m) { return !linked(m); });
@@ -562,9 +584,7 @@ pageModules(w) + reviewBlock(w.review) +
 (catMore[w.category] || []).map(moreBanner).join('') +
 '</article>' +
 (others.length
-? shelf('more', others, LANG === 'en' ? UI.more + ' ' + catName[w.category]
-: UI.more + ' «' + catName[w.category] + '»',
-urlCat(w.category), others.length + 1, w.category)
+? shelf('more', similar(w, others), UI.more, urlCat(w.category), others.length + 1, w.category)
 : '');
 }
 if (U.page === 'service' && U.svc) {
@@ -1033,7 +1053,47 @@ var list = sl.getAnimations({ subtree: true });
 for (var i = 0; i < list.length; i++) if (list[i].animationName === 'gallery-breathe') return list[i];
 return null;
 }
+var order = window.SITE_PHOTO_ORDER(w, LANG, PHOTOS);
+var share = document.createElement('button');
+share.type = 'button';
+share.className = 'gallery__share';
+share.title = LANG === 'en' ? 'Share photo' : 'Поделиться фото';
+share.setAttribute('aria-label', share.title);
+share.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3m-5 5 5-5 5 5M5 12H4v9h16v-9h-1"/></svg>';
+var note = document.createElement('span'), noteTimer;
+note.className = 'gallery__note';
+note.setAttribute('role', 'status');
+if (!new URLSearchParams(location.search).has('prerender')) g.append(share, note);
+share.addEventListener('click', async function () {
+var url = location.origin + location.pathname + '#photo=' + order[cur];
+if (navigator.share) {
+try { await navigator.share({ title: document.title, url: url }); return; }
+catch (err) { if (err.name === 'AbortError') return; }
+}
+try {
+await navigator.clipboard.writeText(url);
+note.textContent = LANG === 'en' ? 'Link copied' : 'Ссылка скопирована';
+clearTimeout(noteTimer);
+noteTimer = setTimeout(function () { note.textContent = ''; }, 2000);
+} catch (err) {
+window.prompt(LANG === 'en' ? 'Copy photo link' : 'Скопируйте ссылку на фото', url);
+}
+});
+function openPhoto() {
+var match = /^#photo=([1-9]\d*)$/.exec(location.hash);
+if (!match) return;
+var index = order.indexOf(Number(match[1]));
+if (index < 0 || !ph[index] || isVideo(ph[index])) return;
+busyUntil = 0;
+cur = index;
+pos = index + off;
+track.scrollTo({ left: pos * W(), behavior: 'instant' });
+show();
+if (g.getBoundingClientRect().top > innerHeight / 3) g.scrollIntoView({ block: 'center', behavior: 'instant' });
+}
+window.addEventListener('hashchange', openPhoto);
 function show() {
+share.hidden = isVideo(ph[cur]);
 if (counter) counter.textContent = (cur + 1) + ' / ' + total;
 var now = slides[pos];
 if (now && now !== shown) {
@@ -1048,6 +1108,7 @@ Array.prototype.forEach.call(videos, function (v) {
 if (!v.paused && v.closest('.gallery__slide') !== now) v.pause();
 });
 }
+openPhoto();
 show();
 var steering = false;
 function home() {

@@ -5,6 +5,18 @@ window.SITE_PHOTOS = {
 {"src":"/assets/portfolio/argumenty/3.webp","w":1440,"h":900,"thumb":"/assets/portfolio/argumenty/3-s.webp","tw":640,"th":400,"jpg":"/assets/portfolio/argumenty/3.jpg"},
 {"src":"/assets/portfolio/argumenty/4.webp","w":1600,"h":1000,"thumb":"/assets/portfolio/argumenty/4-s.webp","tw":640,"th":400,"jpg":"/assets/portfolio/argumenty/4.jpg"}
 ],
+"bitrix-grabber": [
+{"src":"/assets/portfolio/bitrix-grabber/1.webp","w":1600,"h":1200,"thumb":"/assets/portfolio/bitrix-grabber/1-s.webp","tw":640,"th":480,"jpg":"/assets/portfolio/bitrix-grabber/1.jpg"},
+{"src":"/assets/portfolio/bitrix-grabber/2.webp","w":1600,"h":1200,"thumb":"/assets/portfolio/bitrix-grabber/2-s.webp","tw":640,"th":480,"jpg":"/assets/portfolio/bitrix-grabber/2.jpg"},
+{"src":"/assets/portfolio/bitrix-grabber/3.webp","w":1120,"h":840,"thumb":"/assets/portfolio/bitrix-grabber/3-s.webp","tw":640,"th":480,"jpg":"/assets/portfolio/bitrix-grabber/3.jpg"},
+{"src":"/assets/portfolio/bitrix-grabber/4.webp","w":1600,"h":1200,"thumb":"/assets/portfolio/bitrix-grabber/4-s.webp","tw":640,"th":480,"jpg":"/assets/portfolio/bitrix-grabber/4.jpg"},
+{"src":"/assets/portfolio/bitrix-grabber/5.webp","w":1600,"h":1200,"thumb":"/assets/portfolio/bitrix-grabber/5-s.webp","tw":640,"th":480,"jpg":"/assets/portfolio/bitrix-grabber/5.jpg"}
+],
+"bitrix-grabber-licenses": [
+{"src":"/assets/portfolio/bitrix-grabber-licenses/1.webp","w":1600,"h":1200,"thumb":"/assets/portfolio/bitrix-grabber-licenses/1-s.webp","tw":640,"th":480,"jpg":"/assets/portfolio/bitrix-grabber-licenses/1.jpg"},
+{"src":"/assets/portfolio/bitrix-grabber-licenses/2.webp","w":1600,"h":1200,"thumb":"/assets/portfolio/bitrix-grabber-licenses/2-s.webp","tw":640,"th":480,"jpg":"/assets/portfolio/bitrix-grabber-licenses/2.jpg"},
+{"src":"/assets/portfolio/bitrix-grabber-licenses/3.webp","w":1600,"h":1200,"thumb":"/assets/portfolio/bitrix-grabber-licenses/3-s.webp","tw":640,"th":480,"jpg":"/assets/portfolio/bitrix-grabber-licenses/3.jpg"}
+],
 "bor": [
 {"src":"/assets/portfolio/bor/01-dscf3259.webp","w":1600,"h":1067,"thumb":"/assets/portfolio/bor/01-dscf3259-s.webp","tw":640,"th":427,"jpg":"/assets/portfolio/bor/01-dscf3259.jpg"},
 {"src":"/assets/portfolio/bor/02-dscf3248.webp","w":1600,"h":1067,"thumb":"/assets/portfolio/bor/02-dscf3248-s.webp","tw":640,"th":427,"jpg":"/assets/portfolio/bor/02-dscf3248.jpg"},

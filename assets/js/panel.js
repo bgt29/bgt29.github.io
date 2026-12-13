@@ -695,6 +695,26 @@ open(false);
 document.addEventListener('keydown', function (e) {
 if (e.key === 'Escape' && isOpen) { open(false); btn.focus(); }
 });
+var backTop = document.createElement('button');
+backTop.type = 'button';
+backTop.className = 'back-top';
+backTop.title = tr({ ru: 'Наверх', en: 'Back to top' });
+backTop.setAttribute('aria-label', backTop.title);
+backTop.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+'<path d="M12 20V4m-7 7 7-7 7 7"/></svg>';
+document.body.appendChild(backTop);
+function updateBackTop() {
+backTop.classList.toggle('is-visible', window.scrollY > Math.min(480, window.innerHeight * .75));
+}
+backTop.addEventListener('click', function (event) {
+if (event.detail === 0) btn.focus({ preventScroll: true });
+window.scrollTo({ top: 0, behavior: motion && motion.matches ? 'instant' : 'smooth' });
+});
+window.addEventListener('scroll', updateBackTop, { passive: true });
+window.addEventListener('resize', updateBackTop);
+window.addEventListener('pageshow', updateBackTop);
+updateBackTop();
 var mq = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
 if (mq && mq.addEventListener) {
 mq.addEventListener('change', function () { if (!T.state.ownLevel) refresh(); });
