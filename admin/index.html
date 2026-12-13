@@ -8,29 +8,41 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com; frame-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
   <title>Редактор сайта · Кирилл Булдаков</title>
   <link rel="icon" href="/assets/img/favicon.svg?v=bca90f61cc">
-  <link rel="stylesheet" href="/assets/css/admin.css?v=15b7b7b5a0">
+  <link rel="stylesheet" href="/assets/css/admin.css?v=a3a071e723">
   <script defer src="/assets/js/pointer.js?v=3136bd03f2"></script>
   <script defer src="/assets/js/admin-data.js?v=cd0630cdfa"></script>
   <script defer src="/assets/js/admin-media.js?v=60ba245e7c"></script>
-  <script defer src="/assets/js/admin-fields.js?v=e10f577913"></script>
-  <script defer src="/assets/js/i18n.js?v=e9924ea92c"></script>
+  <script defer src="/assets/js/admin-fields.js?v=c0b6a7cfa7"></script>
+  <script defer src="/assets/js/i18n.js?v=5ff30ce3f0"></script>
   <script defer src="/assets/js/admin-crop.js?v=707ade97e4"></script>
-  <script defer src="/assets/js/admin-register.js?v=8cd1d1c7f1"></script>
-  <script defer src="/assets/js/admin.js?v=f37bb629c5"></script>
+  <script defer src="/assets/js/admin-register.js?v=12fcef110a"></script>
+  <script defer src="/assets/js/admin-desk.js?v=35f76de475"></script>
+  <script defer src="/assets/js/admin-selection.js?v=822dda0d55"></script>
+  <script defer src="/assets/js/admin-trash.js?v=78ff0d31bd"></script>
+  <script defer src="/assets/js/admin-trash-sync.js?v=819891856c"></script>
+  <script defer src="/assets/js/admin.js?v=6582d0b303"></script>
 </head>
 <body hidden>
   <header class="mast"><a href="/" class="brand"><img src="/assets/img/avatar.jpg" alt="" width="34" height="34"><span>Кирилл Булдаков</span></a><span class="mast-title">Администрирование</span><button id="account">Подключить GitHub</button></header>
   <main class="desk" id="desk" aria-busy="true">
-    <aside class="rail"><div class="rail-tools"><button id="home">Рабочий стол</button><button id="library-media">Медиатека</button></div><h2>Содержание</h2><nav aria-label="Разделы редактора" id="sections"></nav><div class="rail-bottom"><a href="/" target="_blank" rel="noopener">Открыть сайт ↗</a></div></aside>
+    <aside class="rail"><div class="rail-tools"><button id="home">Рабочий стол</button><button id="library-media">Медиатека</button><button id="menu" aria-haspopup="dialog">Разделы</button></div><h2>Содержание</h2><nav aria-label="Разделы редактора" id="sections"></nav><div class="rail-bottom"><a href="/" target="_blank" rel="noopener">Открыть сайт ↗</a></div></aside>
     <section class="overview" id="overview" aria-labelledby="home-title" hidden>
-      <h1 id="home-title" tabindex="-1">Рабочий стол</h1>
+      <div class="desk-top">
+        <h1 id="home-title" tabindex="-1">Рабочий стол</h1>
+        <input id="desk-search" type="search" aria-label="Поиск по контенту сайта" placeholder="Название, текст или адрес">
+      </div>
+      <div id="desk-results" hidden></div>
+      <div id="home-panels">
+        <div class="composer"><h2>Создать</h2><div id="compose"></div></div>
+        <section id="draft-records" hidden></section>
       <div class="section-head"><h2>Быстрый доступ</h2><button id="workspace">Настроить виджеты</button></div><div id="quick"></div>
       <h2>Контент сайта</h2><div id="collections"></div>
+      </div>
     </section>
-    <section class="library" aria-labelledby="section-title"><div class="section-head"><h1 id="section-title">Услуги</h1><button id="add" hidden>Добавить</button></div><div class="register-tools"><label class="sr" for="find">Поиск по записям</label><input id="find" placeholder="Поиск по названию" type="search"><label id="facet-wrap"><span class="sr">Раздел записей</span><select id="facet"></select></label><label><span class="sr">Сортировка</span><select id="sort"><option value="site">Порядок на сайте</option><option value="asc">По названию А–Я</option><option value="desc">По названию Я–А</option></select></label><button id="columns">Колонки</button></div><div class="result-info"><span id="matches" role="status"></span><button id="clear-filter" hidden>Сбросить фильтр</button></div><div id="records" class="records"></div></section>
-    <section class="document" aria-labelledby="record-title"><div class="doc-head"><nav class="breadcrumbs" aria-label="Путь к записи"><button id="crumb-home">Рабочий стол</button><span aria-hidden="true">›</span><button id="back">К списку</button></nav><span class="langs"><button id="preview">Предпросмотр</button><button id="ru" aria-pressed="true">RU</button><button id="en" aria-pressed="false">EN</button></span></div><h2 id="record-title">Загрузка…</h2><div id="form"></div></section>
+    <section class="library" aria-labelledby="section-title"><div class="section-head"><h1 id="section-title">Услуги</h1><div class="list-actions"><button id="add" hidden>Добавить</button></div></div><div class="register-tools"><label class="sr" for="find">Поиск по записям</label><input id="find" placeholder="Поиск по названию" type="search"><label id="facet-wrap"><span class="sr">Раздел записей</span><select id="facet"></select></label><label><span class="sr">Сортировка</span><select id="sort"><option value="site">Порядок на сайте</option><option value="asc">По названию А–Я</option><option value="desc">По названию Я–А</option></select></label><button id="columns">Колонки</button></div><div class="result-info"><span id="matches" role="status"></span><button id="clear-filter" hidden>Сбросить фильтр</button></div><div id="records" class="records"></div></section>
+    <section class="document" aria-labelledby="record-title"><div class="doc-head"><nav class="breadcrumbs" aria-label="Путь к записи"><button id="crumb-home">Рабочий стол</button><span aria-hidden="true">›</span><button id="back">К списку</button></nav><span class="langs"><button id="delete-record" class="danger" hidden>Удалить</button><button id="preview">Предпросмотр</button><button id="ru" aria-pressed="true">RU</button><button id="en" aria-pressed="false">EN</button></span></div><h2 id="record-title">Загрузка…</h2><div id="form"></div></section>
   </main>
-  <footer class="toolbar"><div><strong id="state">Загружаю данные</strong><small id="source"></small></div><div class="actions"><button id="reset" disabled>Отменить правки</button><button id="review" class="primary" disabled>Проверить изменения</button></div></footer>
+  <footer class="toolbar"><div><strong id="state">Загружаю данные</strong><small id="source"></small></div><div class="actions"><button id="trash">Корзина</button><button id="reset" disabled>Отменить правки</button><button id="review" class="primary" disabled>Проверить изменения</button></div></footer>
   <p id="notice" role="status" aria-live="polite"></p>
-  <dialog id="dialog"><div class="dialog-head"><h2 id="dialog-title"></h2><button id="close" aria-label="Закрыть">×</button></div><div id="dialog-body"></div></dialog>
+  <dialog id="dialog" aria-labelledby="dialog-title"><div class="dialog-head"><h2 id="dialog-title"></h2><button id="close" aria-label="Закрыть">×</button></div><div id="dialog-body"></div></dialog>
 </body></html>

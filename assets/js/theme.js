@@ -362,8 +362,20 @@ root.classList.add('motion');
 setTimeout(function () {
 if (!root.classList.contains('motion-go')) root.classList.add('motion-fail');
 }, 2500);
+function pageLayer(e, name) {
+if (!e.viewTransition) return;
+root.classList.add(name);
+function clear() { root.classList.remove(name); }
+e.viewTransition.finished.then(clear, clear);
+}
+window.addEventListener('pageswap', function (e) {
+root.classList.remove('vt-enter');
+pageLayer(e, 'vt-leave');
+});
 window.addEventListener('pagereveal', function (e) {
+root.classList.remove('vt-leave');
 if (e.viewTransition) root.classList.add('vt-nav');
+pageLayer(e, 'vt-enter');
 });
 }
 })();

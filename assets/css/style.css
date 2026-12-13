@@ -21,6 +21,8 @@ unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+
 @font-face {
 font-family: 'IBM VGA 8x16'; font-style: normal; font-weight: 400; font-display: swap;
 size-adjust: 108%;
+ascent-override: 82%;
+descent-override: 18%;
 src: url(../fonts/ibm-vga-8x16.woff) format('woff');
 }
 :root {
@@ -2138,7 +2140,7 @@ color: inherit; font: inherit; caret-color: var(--term-accent);
 }
 @view-transition { navigation: auto; }
 .tools { view-transition-name: tools; }
-.tabs { view-transition-name: tabs; }
+html.vt-tab .tabs { view-transition-name: tabs; }
 @media (hover: none) {
 .tile:hover, .link-wrap:hover > .tile, .work:hover, .more:hover, .feat:hover, .cta-btn:hover, .socials__item:hover,
 .tile:hover .link__icon, .link-wrap:hover .link__icon, .more:hover .link__icon,
@@ -2370,9 +2372,11 @@ html.motion .intro .intro__qr { animation: popIn .8s var(--spring-bounce) .35s b
 @keyframes popIn { from { opacity: 0; scale: .4; } }
 html.vt-nav .tabs, html.vt-nav .tools, html.vt-nav .intro,
 html.vt-nav .intro .intro__qr { animation: none; }
-::view-transition-old(root),
-::view-transition-new(root) { animation-duration: .38s; animation-timing-function: ease; }
-html.vt-nav .fade { opacity: 1; translate: none; scale: none; transition: none; }
+html.vt-leave .page { view-transition-name: page-out; }
+html.vt-enter .page { view-transition-name: page-in; }
+::view-transition-old(page-out) { animation: tabOut .07s ease-in both; }
+::view-transition-new(page-in) { animation: pageFadeIn .18s cubic-bezier(.15, .65, .35, 1) .07s both; }
+html.vt-nav:not(.motion-done) .fade { opacity: 1; translate: none; scale: none; transition: none; }
 .tabs { position: relative; }
 .tabs__item { position: relative; z-index: 1; }
 .tabs__pill {
@@ -2383,20 +2387,19 @@ border-radius: 999px;
 background: var(--text);
 pointer-events: none;
 }
-.tabs:not(.has-pill) .tabs__pill, html:not(.js) .tabs__pill { display: none; }
-html.js .tabs.has-pill .tabs__item.is-on { background: transparent; }
+.tabs:not(.has-pill) .tabs__pill, html:not(.pill-ready) .tabs__pill { display: none; }
+html.pill-ready .tabs.has-pill .tabs__item.is-on { background: transparent; }
 .tabs.has-pill .tabs__pill {
 transition: transform .62s var(--spring), width .62s var(--spring), background-color .45s ease;
 }
 .tabs.is-sliding .tabs__item.is-on { color: var(--text-dim); }
 .tabs.no-anim .tabs__pill { transition: none; }
-html.slide-r :is([data-bind="links"], [data-section="works"], [data-section="reviews"], [data-section="now"], [data-section="services"]) {
-animation: pageMoveR .5s var(--spring) .08s both, pageFadeIn .22s ease .08s both;
+html.slide-r { --slide-x: 22px; }
+html.slide-l { --slide-x: -22px; }
+html:is(.slide-r, .slide-l) :is(.top, [data-bind="links"], [data-section]) {
+animation: pageMove .36s var(--ease) .07s both, pageFadeIn .18s cubic-bezier(.15, .65, .35, 1) .07s both;
 }
-html.slide-l :is([data-bind="links"], [data-section="works"], [data-section="reviews"], [data-section="now"], [data-section="services"]) {
-animation: pageMoveL .5s var(--spring) .08s both, pageFadeIn .22s ease .08s both;
-}
-html.slide-wait :is([data-bind="links"], [data-section="works"], [data-section="reviews"], [data-section="now"], [data-section="services"]) {
+html.slide-wait :is(.top, [data-bind="links"], [data-section]) {
 animation-play-state: paused;
 }
 html.slide-r .page, html.slide-l .page { overflow-x: clip; }
@@ -2408,7 +2411,7 @@ html { overscroll-behavior-x: none; }
 html.vt-tab::view-transition-old(root) {
 z-index: 1;
 mix-blend-mode: normal;
-animation: tabOut .15s cubic-bezier(.2, .7, .3, 1) both;
+animation: tabOut .07s ease-in both;
 }
 html.vt-tab::view-transition-new(root) { mix-blend-mode: normal; animation: none; }
 @keyframes tabOut { to { opacity: 0; } }
@@ -2425,15 +2428,12 @@ mask-image: linear-gradient(to right, transparent, #000 28px);
 @keyframes swipeOutL { to { transform: translateX(-24px); opacity: 0; } }
 @keyframes swipeOutR { to { transform: translateX(24px); opacity: 0; } }
 html.swiping :is(.top, [data-bind="links"], [data-section]) { will-change: translate, opacity; }
-.top { view-transition-name: top; }
-::view-transition-group(top) { animation-duration: .5s; animation-timing-function: var(--spring); }
 ::view-transition-old(tabs) { display: none; }
 ::view-transition-new(tabs) { animation: none; }
 .term { view-transition-name: term; }
 .cookie { view-transition-name: cookie; }
 .egg-toast { view-transition-name: egg-toast; }
-@keyframes pageMoveR { from { transform: translateX(56px); } }
-@keyframes pageMoveL { from { transform: translateX(-56px); } }
+@keyframes pageMove { from { transform: translateX(var(--slide-x)); } }
 @keyframes pageFadeIn { from { opacity: 0; } }
 html.vt-theme::view-transition-old(root),
 html.vt-theme::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
@@ -2445,7 +2445,7 @@ from { clip-path: circle(0px at var(--theme-origin)); }
 to { clip-path: circle(var(--theme-radius) at var(--theme-origin)); }
 }
 html.vt-theme.vt-theme-fade::view-transition-new(root) { animation: pageFadeIn .28s var(--ease) both; }
-html.vt-theme :is(.tools, .tabs, .top),
+html.vt-theme .tools,
 html.vt-theme-fade :is(.term, .cookie, .egg-toast) { view-transition-name: none; }
 html.vt-theme *, html.vt-theme *::before, html.vt-theme *::after { transition: none !important; }
 ::view-transition { pointer-events: none; }

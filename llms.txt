@@ -10,7 +10,7 @@ English version: https://kirillbuldakov.ru/en/
 Контакты и территория работы: https://kirillbuldakov.ru/contacts/
 О сайте (возможности, управление, пасхалки): https://kirillbuldakov.ru/about-site/
 
-Где: Череповец (Вологодская область) — лично; по всей России — готовые ПК отправляю СДЭКом, сайты, нейросети и консультации — удалённо.
+Где: Череповец, Вологодская область, Россия. Готовые ПК отправляю СДЭКом по России. Доставку в СНГ согласуем по городу. Сайты, нейросети и консультации доступны удалённо.
 Карточка в Яндекс Картах: https://yandex.ru/maps/org/208972096319/
 Карточка в 2ГИС: https://2gis.ru/cherepovets/firm/70000001119735144
 Как заказать: написать в Telegram https://t.me/Baget_PC или во ВКонтакте https://vk.me/Baget_PC; услуги и цены — https://kirillbuldakov.ru/services/
@@ -65,6 +65,7 @@ English version: https://kirillbuldakov.ru/en/
 - [Обслуживание RTX 3070 EVGA FTW3](https://kirillbuldakov.ru/portfolio/service/rtx-3070-evga-ftw3/): 2025-08
 
 ## Портфолио: Фото
+- [Ночные портреты в тумане](https://kirillbuldakov.ru/portfolio/photo/night-portraits/): 2026-11
 - [Съёмка для бренда одежды Vulgar](https://kirillbuldakov.ru/portfolio/photo/vulgar/): 2026-08
 - [Лето в деревне](https://kirillbuldakov.ru/portfolio/photo/bor/): 2026-07
 - [Нижний Новгород, весна](https://kirillbuldakov.ru/portfolio/photo/nizhny-novgorod/): 2026

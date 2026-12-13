@@ -682,6 +682,13 @@ return '<li class="svc-steps__item"><span class="svc-steps__num">' + (i + 1) + '
 }
 var KIT = (sp.kit && typeof sp.kit === 'object') ? sp.kit : (SV.kit || {});
 if (sp.kit && (KIT.items || []).length) {
+if (!KIT.photo) {
+html += head(T(KIT.title)) + '<ul class="specs fade">' + KIT.items.map(function (k) {
+return '<li class="specs__item"><span class="specs__ic">' + U.icon(k.icon || 'check', 22) + '</span>' +
+'<span class="specs__txt"><span class="specs__k">' + esc(typo(T(k.title))) + '</span>' +
+'<span class="specs__v">' + esc(typo(T(k.text))) + '</span></span></li>';
+}).join('') + '</ul>';
+} else {
 html += head(T(KIT.title)) + '<div class="svc-kit' + (KIT.photo ? '' : ' svc-kit--list') + ' fade">' +
 (KIT.photo ? '<img class="svc-kit__photo" src="' + esc(U.asset(KIT.photo)) + '" alt="' + esc(T(KIT.alt)) + '" loading="lazy" width="1600" height="1200">' : '') +
 '<ul class="svc-kit__list">' + KIT.items.map(function (k) {
@@ -689,6 +696,7 @@ return '<li><span class="svc-feat__ic">' + U.icon(k.icon || 'check', 20) + '</sp
 '<span><span class="svc-kit__title">' + esc(typo(T(k.title))) + '</span>' +
 '<span class="svc-kit__text">' + esc(typo(T(k.text))) + '</span></span></li>';
 }).join('') + '</ul></div>';
+}
 }
 if (!topEstimate) html += prices + calc;
 var chans = [].concat(sp.links || []).reduce(function (all, id) { return all.concat(linksOf(id)); }, []);

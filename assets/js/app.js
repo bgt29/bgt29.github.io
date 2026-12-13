@@ -981,6 +981,7 @@ nav.classList.remove('no-anim');
 }
 place(on);
 nav.classList.add('has-pill');
+document.documentElement.classList.add('pill-ready');
 function indexOf(url) {
 if (!url) return -1;
 var from;
@@ -1139,7 +1140,7 @@ if (wait) root.classList.add('slide-wait'); else slideDone();
 function slideDone() {
 var root = document.documentElement;
 clearTimeout(slideIn.t);
-slideIn.t = setTimeout(function () { root.classList.remove('slide-r', 'slide-l'); }, 700);
+slideIn.t = setTimeout(function () { root.classList.remove('slide-r', 'slide-l'); }, 500);
 }
 function slidePlay() {
 var root = document.documentElement;
@@ -1151,11 +1152,18 @@ var vtNow = null, vtSeq = 0, swipeOut = '';
 function switchTo(page, dir) {
 var root = document.documentElement;
 var out = swipeOut; swipeOut = '';
+root.classList.add('vt-nav', 'motion-go', 'motion-done');
 if (!document.startViewTransition || !root.classList.contains('motion')) {
 clearSwipe(); showPage(page); slideIn(dir); return;
 }
 var n = ++vtSeq;
-var go = function () { clearSwipe(); showPage(page); slideIn(dir, true); };
+var go = function () {
+if (n !== vtSeq) return;
+clearSwipe();
+slideIn();
+showPage(page);
+slideIn(dir, true);
+};
 var play = function () { if (n === vtSeq) slidePlay(); };
 var done = function () {
 if (n !== vtSeq) return;
@@ -1185,16 +1193,25 @@ var nav = slot('tabs');
 if (!nav || nav.hidden || TAB_ORDER.indexOf(PAGE) < 0) return;
 try { history.replaceState({ page: PAGE }, '', location.href); } catch (e) {}
 function dirFor(a, b) { return TAB_ORDER.indexOf(b) > TAB_ORDER.indexOf(a) ? 'tab-forward' : 'tab-back'; }
+function tabAtPoint(e) {
+if (!vtNow || e.target !== document.documentElement || !e.detail) return null;
+var tabs = nav.querySelectorAll('.tabs__item');
+for (var i = 0; i < tabs.length; i++) {
+var r = tabs[i].getBoundingClientRect();
+if (e.clientX >= r.left && e.clientX < r.right && e.clientY >= r.top && e.clientY < r.bottom) return tabs[i];
+}
+return null;
+}
 document.addEventListener('click', function (e) {
 if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-var a = e.target.closest && e.target.closest('a[href]');
+var a = (e.target.closest && e.target.closest('a[href]')) || tabAtPoint(e);
 if (!a || (a.target && a.target !== '_self') || a.hasAttribute('download')) return;
 if (a.origin !== location.origin || a.search || a.hash) return;
 var page = tabPageOf(a.pathname);
 if (!page) return;
 e.preventDefault();
-if (page === PAGE) return;
-var from = PAGE, prev = location.href;
+var from = tabPageOf(location.pathname) || PAGE, prev = location.href;
+if (page === from) return;
 if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: 'instant' });
 history.pushState({ page: page }, '', a.href);
 switchTo(page, dirFor(from, page));
@@ -1202,7 +1219,7 @@ announce(prev);
 });
 window.addEventListener('popstate', function () {
 var page = tabPageOf(location.pathname);
-if (!page || page === PAGE) return;
+if (!page || (page === PAGE && !vtNow)) return;
 switchTo(page, dirFor(PAGE, page));
 announce('');
 });

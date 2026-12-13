@@ -5,7 +5,7 @@ document.body.hidden = false;
 const $ = id => document.getElementById(id);
 const F = window.AdminFields, parse = window.AdminData.parse;
 const $desk=$('desk'), modal=$('dialog'), panel=$('dialog-body');
-let group=F.groups[0], selected=0, lang='ru', editing=false, model, base='', key='', auth=null, sha='', handle=null;
+let group=F.groups[0], selected=0, lang='ru', editing=false, model, original, base='', key='', auth=null, sha='', handle=null;
 let githubRequest=null, leftGithub=false;
 let bridge=null, media=[], gallery={}, mediaUrls=[], previewStyle, timer, notification, dirty=false, busy=false, stored='', stale=false;
 try { sessionStorage.removeItem('admin-auth');localStorage.removeItem('admin-auth'); } catch(e) {   }
@@ -19,11 +19,22 @@ function fieldLabel(parent,label,control){const wrap=el('label',undefined,'field
 const at=(path,obj=model.config)=>path.reduce((v,k)=>v[k],obj);
 const human=k=>F.names[k]||k;
 function rows(){return group.entries?group.entries.map(p=>at(p)):at(group.path);}
+function reviewRows(){
+const {reviews,portfolio}=model.config;
+const linked=portfolio.items.filter(work=>work.review).map(work=>({
+group:'projects',name:work.review.name,quote:work.review.text,what:work.title,work
+}));
+return reviews.items.concat(linked);
+}
+function countRecords(g){
+if(g.key==='reviews')return reviewRows().length;
+return g.entries?g.entries.length:at(g.path).length;
+}
 function currentPath(){return group.entries?group.entries[selected]:group.path.concat(selected);}
 function title(row,i){return group.entries?human(group.entries[i].at(-1)):F.title(row.title||row.name||row.label||row.group,lang)||'Новая запись';}
 function updateState(){
 for(const [path,url] of draftThumbnails){
-if(auth||!media.some(x=>x.work==='@library'&&mediaPath(x)===path)){URL.revokeObjectURL(url);draftThumbnails.delete(path);}
+if(auth||!media.some(x=>mediaPath(x)===path)){URL.revokeObjectURL(url);draftThumbnails.delete(path);}
 }
 $('state').textContent=stale?'Версия изменилась':dirty?'Есть черновик':'Изменений нет';
 $('source').textContent=auth?auth.repo+' / '+auth.branch:handle?'Файл на компьютере':'Локальный черновик в браузере';
@@ -31,34 +42,375 @@ const changed=dirty||(!auth&&media.length>0);if(!dirty&&!auth&&media.length)$('s
 $('review').disabled=!changed||busy;$('reset').disabled=!changed||busy;
 $('account').textContent=auth?'Подключение GitHub':'Подключить GitHub';
 }
-function noteChange(){dirty=true;updateState();clearTimeout(timer);timer=setTimeout(persist,350);}
+function noteChange(){if(editing)desk.touch(rows()[selected]);dirty=true;updateState();clearTimeout(timer);timer=setTimeout(persist,350);}
+let trash=[],savedTrash=[];
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const bin=window.AdminTrash;
+let expiryTimer;
+function armExpiry(){
+clearTimeout(expiryTimer);
+trashLabel();
+const dates=[...trash,...savedTrash,...(shared?.data.items||[])].map(x=>x.date).filter(Number.isFinite);
+if(dates.length){
+const delay=Math.min(...dates)+bin.ttl-Date.now();
+expiryTimer=setTimeout(refreshTrash,Math.max(1,Math.min(delay,86400000)));
+}
+}
+function sweep(){
+if(!key)return false;
+const now=Date.now(),clean=bin.prune(stored,now);
+if(clean!==stored){
+const actual=localStorage.getItem(key)||'';
+if(actual===stored){
+if(clean)localStorage.setItem(key,clean);else localStorage.removeItem(key);
+}else if(actual!==clean){stale=true;updateState();}
+stored=clean;
+}
+const count=shared?shared.data.items.length:trash.length;
+if(shared)shared.data.items=visibleTrash();
+trash=trash.filter(x=>bin.live(x,now));
+savedTrash=savedTrash.filter(x=>bin.live(x,now));
+armExpiry();
+return count!==visibleTrash().length;
+}
+function refreshTrash(){
+try{
+if(sweep()&&modal.open&&panel.querySelector('[data-bin="list"]'))showTrash();
+}catch(e){notify('Не удалось обновить корзину в браузере.');}
+}
+function checkVersion(){
+if((localStorage.getItem(key)||'')!==stored){
+stale=true;updateState();
+throw Error('Черновик изменился в другой вкладке. Обновите страницу.');
+}
+}
+function storeData(text,items,checkpoint,source=base){
+checkVersion();
+const now=Date.now();
+items=items.filter(x=>bin.live(x,now));
+if(checkpoint)checkpoint=checkpoint.filter(x=>bin.live(x,now));
+const data=text===null?{}:{base:source,text};
+if(items.length)data.trash=items;
+if(text!==null&&!same(items,checkpoint))data.savedTrash=checkpoint;
+const value=Object.keys(data).length?JSON.stringify(data):'';
+if(value)localStorage.setItem(key,value);else localStorage.removeItem(key);
+stored=value;
+trash=items;savedTrash=text===null?items:checkpoint;
+armExpiry();
+}
 function persist(){
 if(!model||!dirty)return;
-const text=model.text();dirty=text!==base;
+const text=model.text();
 try{
-const latest=localStorage.getItem(key)||'';
-if(latest!==stored){stale=true;notify('Черновик изменился в другой вкладке. Скачайте свою копию.');updateState();return;}
-if(dirty){const s=JSON.stringify({base:base,text:text});localStorage.setItem(key,s);stored=s;}
-else{localStorage.removeItem(key);stored='';}
-}catch(e){notify('Браузер не сохранил черновик. Скачайте файл в окне проверки.');}
+storeData(text===base?null:text,trash,savedTrash);
+dirty=text!==base;
+}catch(e){notify(stale?e.message:'Браузер не сохранил черновик. Скачайте файл в окне проверки.');}
 updateState();
+}
+function compatibleDraft(before,after,draft){
+if(same(before,after)||same(before,draft))return true;
+if(![before,after,draft].every(x=>x&&typeof x==='object'))return false;
+if([before,after,draft].some(Array.isArray)){
+if(![before,after,draft].every(x=>Array.isArray(x)&&x.length===before.length))return false;
+return before.every((row,i)=>row?.id&&row.id===after[i]?.id&&row.id===draft[i]?.id&&
+compatibleDraft(row,after[i],draft[i]));
+}
+return [...new Set([...Object.keys(before),...Object.keys(after),...Object.keys(draft)])]
+.every(k=>compatibleDraft(before[k],after[k],draft[k]));
 }
 function openData(source,scope,restore=true){
 clearTimeout(timer);
-let next=parse(source), draft='', conflict=false;
+let next=parse(source), draft='', conflict=false, data={};
 const storageKey='kb-editor-v1:'+scope;
-try{draft=localStorage.getItem(storageKey)||'';
-if(draft&&restore){const saved=JSON.parse(draft);next=parse(saved.text);conflict=saved.base!==source;if(conflict)source=saved.base;}
+try{
+draft=localStorage.getItem(storageKey)||'';
+if(draft)data=JSON.parse(draft);
+if(restore&&data.text){
+const edited=parse(data.text);
+if(data.base===source)next=edited;
+else{
+const prev=parse(data.base).config;
+if(same(prev.links,next.config.links)&&same({...prev,links:edited.config.links},edited.config)){
+next.config.links.splice(0,next.config.links.length,...edited.config.links);
+}else if(compatibleDraft(prev,next.config,edited.config)){
+window.AdminSelection(prev,edited.config).apply(next.config);
+}else{conflict=true;source=data.base;next=edited;}
+}
+}
 }catch(e){throw new Error('Не удалось прочитать данные черновика. '+e.message);}
+trash=data.trash||[];savedTrash=data.savedTrash||trash;
 const firstLoad=!model;
-model=next;base=source;key=storageKey;stored=draft;stale=conflict;dirty=model.text()!==base;
+model=next;base=source;original=parse(base).config;key=storageKey;stored=draft;stale=conflict;dirty=model.text()!==base;
+sweep();
 selected=0;registry.clear();screen='home';editing=false;if(firstLoad)restoreRoute();else render('replace');
 if(conflict)notify('На сайте уже другая версия. Черновик сохранён, его можно скачать.');
 }
 function reset(){
-if(!confirm('Сбросить черновик и загрузить исходную версию?'))return;
-run(async()=>{const source=auth?await remoteFile(auth):{text:handle?await (await handle.getFile()).text():await localFile()};
-if(auth)sha=source.sha;else if(media.length)media=await AdminMedia.remove(media);clearTimeout(timer);localStorage.removeItem(key);openData(source.text,key.slice('kb-editor-v1:'.length),false);notify('Исходная версия загружена.');});
+if(!confirm('Сбросить черновик и отменить изменения локальной корзины? Общая корзина останется без изменений.'))return;
+run(async()=>{
+const source=auth?await remoteFile(auth):{text:handle?await (await handle.getFile()).text():await localFile()};
+checkVersion();
+if(auth)sha=source.sha;else if(media.length)media=await AdminMedia.remove(media);
+clearTimeout(timer);storeData(null,savedTrash);openData(source.text,key.slice('kb-editor-v1:'.length),false);
+notify('Исходная версия загружена.');
+});
+}
+async function changeTrash(items,change,destination,restoreItem){
+if(stale||busy){problem('Обновите страницу перед изменением корзины.');return;}
+const next=parse(model.text());
+if(!change(next.config))return;
+const clean=same(next.config,original);
+let staged=false;
+if(shared){
+let done=false;
+const session=shared,source=model,local=trash,checkpoint=savedTrash;
+clearTimeout(timer);
+await run(async()=>{
+checkVersion();
+if(restoreItem){
+storeData(dirty?model.text():null,[restoreItem,...local],[restoreItem,...checkpoint]);
+staged=true;
+}else{
+await session.refresh();
+items=[items[0],...visibleTrash()];
+}
+try{await session.write(items);}
+catch(error){
+if(staged&&error.status&&error.status<500){
+storeData(dirty?model.text():null,local,checkpoint);
+staged=false;
+}
+if(staged)throw Error('Статус восстановления неизвестен. Копия сохранена в локальной корзине. Обновите общую корзину.');
+throw error;
+}
+if(session!==shared||model!==source)throw Error('Версия изменилась во время синхронизации. Проверьте корзину.');
+done=true;
+});
+if(!done){if(dirty)persist();return;}
+items=local;
+savedTrash=checkpoint;
+}
+try{storeData(clean?null:next.text(),items,savedTrash);}
+catch(e){problem(stale?e.message:'Не удалось сохранить корзину в браузере. Записи не изменены.');return;}
+clearTimeout(timer);
+model=clean?parse(base):next;dirty=!clean;
+editing=false;screen='list';selected=0;
+if(destination){group=destination;registry.clear();}
+$('form').replaceChildren();
+modal.close();render('replace');$('section-title').focus();
+return true;
+}
+function askDelete(index,row,work=null){
+if(group.key==='reviews'&&row.work)work=row.work;
+const target=work?'reviews':group.key;
+const record=work?work.review:row;
+const label=work?F.title(record.name,lang)+' · '+F.title(work.title,lang):title(row,index);
+const item={target,index,label,record};
+if(work)item.work=work.id;
+const description=shared?'Запись попадёт в общую корзину на GitHub. Изменение на сайте нужно применить отдельно.':work?'Будет удалён только отзыв. Сама работа останется.':
+'Запись исчезнет из черновика. Её можно вернуть из корзины в этом браузере.';
+dialog('Переместить в корзину?');
+const cancel=button('Отмена',()=>modal.close()),actions=el('div',undefined,'review-actions');
+const ok=button('В корзину',async()=>{
+if(!modal.open)return;
+item.date=Date.now();
+if(await changeTrash([item,...visibleTrash()],c=>{
+if(work){
+if(!work.id||c.portfolio.items.filter(x=>x.id===work.id).length!==1){problem('Сначала задайте работе уникальный адрес.');return;}
+delete c.portfolio.items.find(x=>x.id===item.work).review;
+}
+else at(group.path,c).splice(index,1);
+return true;
+}))notify('В корзине: '+label);
+},'danger');
+actions.append(cancel,ok);
+panel.append(el('strong',label),el('p',work?'Отзыв к работе':group.name+' · № '+(index+1)+(record.url?' · '+record.url:''),'bin-meta'),el('p',description,'hint'),actions);
+cancel.focus();
+}
+let shared=null,connecting=null;
+const visibleTrash=()=>shared?shared.data.items.filter(x=>bin.live(x,Date.now())):trash;
+function trashLabel(){
+const n=visibleTrash().length;
+$('trash').textContent=(shared?'Общая корзина':'Корзина')+(n?' · '+n:'');
+}
+function disconnectTrash(){
+shared?.close();shared=null;trashLabel();
+}
+function connectTrash(){
+dialog('Общая корзина');
+panel.append(el('p','Подключите один и тот же приватный репозиторий на каждом устройстве. Пароль и записи будут общими, черновики останутся на устройстве.','hint'));
+const repo=fieldLabel(panel,'Приватный репозиторий',el('input'));repo.value='bgt29/personal-site';
+const token=fieldLabel(panel,'Ключ GitHub с правом записи Contents',el('input'));
+token.type='password';token.autocomplete='off';token.spellcheck=false;
+panel.append(el('p','Ключ действует до перезагрузки вкладки. Записи старше 30 дней удаляются при синхронизации, но остаются в истории Git.','hint'));
+const actions=el('div',undefined,'review-actions');
+const attach=client=>{shared=client;connecting=null;showTrash();};
+const submit=button('Подключить',()=>run(async()=>{
+panel.querySelector('.dialog-error')?.remove();
+const secret=token.value;token.value='';
+const client=await window.AdminTrashSync.connect(secret,repo.value.trim());
+if(!modal.open||!panel.contains(submit)){client.close();return;}
+if(client.ready){attach(client);return;}
+connecting=client;
+dialog('Создать общую корзину?');
+panel.append(el('p','В '+client.name+' будет создан файл site-trash.json в отдельной ветке admin-trash. Основная ветка останется без изменений.','hint'));
+const confirm=el('div',undefined,'review-actions');
+confirm.append(button('Отмена',()=>{client.close();connecting=null;showTrash();}),button('Создать корзину',()=>run(async()=>{
+await client.initialize();
+if(modal.open&&panel.contains(confirm))attach(client);else client.close();
+}),'primary'));panel.append(confirm);
+}),'primary');
+actions.append(button('Отмена',showTrash),submit);panel.append(actions);
+}
+function transferTrash(){
+dialog('Перенести записи?');
+panel.append(el('p','В '+shared.name+' будут перенесены записи из локальной корзины этого источника ('+trash.length+'). Срок хранения останется прежним.','hint'));
+const actions=el('div',undefined,'review-actions');
+actions.append(button('Отмена',showTrash),button('Перенести',()=>run(async()=>{
+sweep();checkVersion();
+if(stale)throw Error('Сначала обновите страницу.');
+const moved=trash.slice(),prior=shared.data.items;
+const merged=moved.filter(x=>!prior.some(y=>same(x,y))).concat(prior).sort((a,b)=>b.date-a.date);
+await shared.write(merged);
+storeData(dirty?model.text():null,[],savedTrash.filter(x=>!moved.some(y=>same(x,y))));
+showTrash();
+}),'primary'));panel.append(actions);
+}
+function openTrash(){
+if(!shared){showTrash();return;}
+dialog('Общая корзина');
+const message=el('p','Обновляю список…','hint');panel.append(message);
+run(async()=>{
+try{await shared.refresh();if(modal.open&&panel.contains(message))showTrash();}
+catch(e){
+message.textContent='Не удалось обновить общую корзину.';
+panel.append(button('Повторить',openTrash),button('Отключиться',()=>{disconnectTrash();showTrash();}));
+throw e;
+}
+});
+}
+function recoveryDialog(code){
+dialog('Код восстановления');
+panel.append(el('p','Сохраните код в менеджере паролей. Он понадобится для сброса пароля общей корзины. При смене пароля старый код перестанет действовать.','hint'));
+const field=fieldLabel(panel,'Одноразовый код',el('input'));field.readOnly=true;field.autocomplete='off';field.value=code;
+const actions=el('div',undefined,'review-actions');
+actions.append(button('Скопировать код',async()=>{
+try{await navigator.clipboard.writeText(code);field.select();}
+catch(e){field.select();problem('Скопируйте выделенный код вручную.');}
+}),button('Готово',showTrash,'primary'));panel.append(actions);
+modal.addEventListener('close',()=>{field.value='';},{once:true});
+field.select();
+}
+function passwordDialog(clear,recover=false){
+if(stale||busy){problem('Обновите страницу перед изменением корзины.');return;}
+const expected=shared?shared.data.password:bin.password(),setting=expected===null;
+const count=visibleTrash().length;
+if(clear&&(setting||!count)){showTrash();return;}
+dialog(clear?'Очистить корзину?':recover?'Сбросить пароль':setting?'Задать пароль':'Сменить пароль');
+const hint=clear?'Будут удалены все записи из '+(shared?'общей':'локальной')+' корзины ('+count+'). Восстановить их через редактор не получится.':
+recover?'Введите код восстановления и выберите новый пароль. Записи останутся в корзине.':
+shared?'Этот пароль будет действовать на всех подключённых устройствах.':'Пароль действует в этом браузере по текущему адресу.';
+panel.append(el('p',hint,'hint'));
+function input(label,kind){
+const field=el('input');field.type='password';field.autocomplete=kind;
+return fieldLabel(panel,label,field);
+}
+const current=setting?null:input(clear?'Пароль корзины':recover?'Код восстановления':'Текущий пароль',recover?'off':'current-password');
+const next=clear?null:input('Новый пароль','new-password');
+const repeat=clear?null:input('Повторите пароль','new-password');
+const active=()=>modal.open&&panel.contains(current||next);
+if(shared&&!setting&&!recover)panel.append(button('Забыли пароль?',()=>passwordDialog(false,true),'mini'));
+const actions=el('div',undefined,'review-actions');
+const ok=button(clear?'Очистить навсегда':'Сохранить пароль',()=>run(async()=>{
+panel.querySelector('.dialog-error')?.remove();
+if(!clear){
+if(!next.value.trim())throw Error('Введите новый пароль.');
+if(next.value!==repeat.value)throw Error('Пароли не совпадают.');
+}
+if(shared){
+if(!setting)await bin.verifyHash(recover?shared.data.recovery:expected,current.value,recover);
+if(!active())return;
+if(clear){
+if(count!==visibleTrash().length){showTrash();problem('Состав корзины изменился. Проверьте записи.');return;}
+await shared.write([]);
+}else{
+const code=await shared.setPassword(next.value);
+if(active())recoveryDialog(code);
+return;
+}
+}else if(clear){
+const value=current.value;current.value='';
+await bin.verify(expected,value);
+if(!active())return;
+sweep();
+if(stale||count!==trash.length){showTrash();problem('Состав корзины изменился. Проверьте записи.');return;}
+bin.checkPasswordVersion(expected);
+const keep=savedTrash.filter(x=>!trash.some(y=>same(x,y)));
+storeData(dirty?model.text():null,[],keep);
+}else{
+await bin.setPassword(expected,current?.value,next.value,active);
+}
+if(active())showTrash();
+notify(clear?'Корзина очищена.':'Пароль сохранён.');
+}),clear?'danger':'primary');
+actions.append(button('Отмена',showTrash),ok);panel.append(actions);
+(current||next).focus();
+}
+function showTrash(){
+sweep();
+dialog(shared?'Общая корзина':'Корзина');
+modal.scrollTop=0;
+const items=visibleTrash(),setting=(shared?shared.data.password:bin.password())===null;
+if(!items.length)panel.append(el('p','Корзина пуста.','bin-empty'));
+const info=shared?'Записи хранятся 30 дней в приватном репозитории '+shared.name+'.':'Удалённые записи хранятся в этом браузере 30 дней.';
+panel.append(el('p',info+(items.length?' Восстановленные записи вернутся в черновик.':''),'hint bin-description'));
+const controls=el('div',undefined,'bin-actions');controls.dataset.bin='list';
+controls.append(button(setting?'Задать пароль':'Сменить пароль',()=>passwordDialog(false)));
+if(items.length){
+const clear=button('Очистить корзину',()=>passwordDialog(true),'danger');
+clear.disabled=setting;controls.append(clear);
+}
+if(shared&&trash.length)controls.append(button('Перенести из браузера ('+trash.length+')',transferTrash));
+const sync=el('div',undefined,'bin-sync');
+if(shared)sync.append(button('Обновить',openTrash),button('Отключиться',()=>{disconnectTrash();showTrash();}));
+else sync.append(button('Подключить общую корзину',connectTrash));
+const date=ms=>new Date(ms).toLocaleString('ru-RU',{dateStyle:'short',timeStyle:'short'});
+for(const item of items){
+const g=F.groups.find(x=>x.key===item.target&&x.create);
+if(!g)continue;
+const line=el('div',undefined,'bin-row'),info=el('div');
+info.append(el('strong',item.label),el('small',g.name+' · '+date(item.date)+
+(item.work?' · отзыв к работе':' · № '+(item.index+1)),'bin-meta'));
+info.append(el('small','Автоудаление '+date(item.date+bin.ttl),'bin-meta'));
+if(item.record.url||item.record.id)info.append(el('small',item.record.url||item.record.id,'bin-meta'));
+line.append(info,button('Восстановить',async()=>{
+if(!bin.live(item,Date.now())){showTrash();return;}
+if(!visibleTrash().includes(item))return;
+if(await changeTrash(visibleTrash().filter(x=>x!==item),c=>{
+const row=item.record;
+if(item.work){
+const parent=c.portfolio.items.find(x=>x.id===item.work);
+if(!parent){problem('Сначала восстановите работу «'+item.work+'».');return;}
+if(parent.review){problem('У работы уже есть отзыв. Замена отменена.');return;}
+parent.review=row;
+}else{
+const list=at(g.path,c);
+if(shared&&list.some(x=>same(x,row))){problem('Такая запись уже есть в этом черновике.');return;}
+if((row.id&&list.some(x=>x.id===row.id))||
+(g.key==='links'&&row.short&&list.some(x=>x.short===row.short))){
+problem('Этот адрес уже занят. Запись осталась в корзине.');return;
+}
+list.splice(Math.min(item.index,list.length),0,row);
+}
+return true;
+},g,item)){
+notify('Восстановлено: '+item.label);
+}
+},'mini'));
+panel.append(line);
+}
+if(setting&&items.length)panel.append(el('p','Для ручной очистки задайте пароль.','hint'));
+panel.append(controls,sync);
 }
 let screen='home';
 const rowKeys=new WeakMap();
@@ -71,46 +423,111 @@ return rowKeys.get(row);
 }
 function syncRoute(mode){
 const slug=editing&&rows()[selected]?recordKey(rows()[selected],selected):'';
-const hash='#'+(screen==='home'?'home':group.key+(slug?'/'+encodeURIComponent(slug):''));
+const hash='#'+(screen==='home'?'home':group.key+(slug?'/'+encodeURIComponent(slug):'')+
+(slug&&group.key==='portfolio'&&part==='review'?'/review':''));
 if(location.hash!==hash)history[mode==='replace'?'replaceState':'pushState'](null,'',hash);
 }
 function restoreRoute(){
-const [section,encoded]=location.hash.slice(1).split('/');
+const [section,encoded,tab]=location.hash.slice(1).split('/');
 const g=F.groups.find(item=>item.key===section);
 if(!g){editing=false;screen='home';}
 else{
 group=g;let slug='';try{slug=decodeURIComponent(encoded||'');}catch{}
 const index=slug?rows().findIndex((row,i)=>slug.startsWith('~')?rowKeys.get(row)===slug:recordKey(row,i)===slug):-1;
-selected=Math.max(0,index);editing=index>=0;screen=editing?'card':'list';part='main';
+selected=Math.max(0,index);editing=index>=0;screen=editing?'card':'list';part=editing&&section==='portfolio'&&tab==='review'?'review':'main';
 }
 if(modal.open)modal.close();render('replace');
 }
 window.addEventListener('hashchange',()=>{if(model)restoreRoute();});
 const registry=window.AdminRegister({
-element:el,button,config:()=>model.config,getGroup:()=>group,getRows:rows,title,dialog,panel,
-thumbnail:row=>{
+element:el,button,config:()=>model.config,getGroup:()=>group,getRows:()=>group.key==='reviews'?reviewRows():rows(),title,dialog,panel,
+askDelete,thumbnail:row=>{
 if(!['portfolio','articles'].includes(group.key))return '';
 const ph=window.SITE_GALLERY(row,lang,gallery)[0];return ph?previewUrl(ph.thumb):'';
 },
-open:index=>{selected=index;part='main';editing=true;render();$('record-title').focus();}
+open:(index,row)=>{
+if(group.key==='reviews'&&row.work){
+group=F.groups.find(g=>g.key==='portfolio');
+selected=rows().indexOf(row.work);part='review';
+}else{selected=index;part='main';}
+editing=true;render();$('record-title').focus();
+}
 });
 function openGroup(g){
 group=g;part='main';selected=0;editing=false;screen='list';render();$('section-title').focus();
 }
 function goHome(){if(!model)return;screen='home';editing=false;render();$('home-title').focus();}
+function newRecord(key){
+const target=F.groups.find(x=>x.key===key);
+$('desk-search').value='';
+if(!['portfolio','articles','services'].includes(key)){group=target;lang='ru';add();return;}
+dialog(({portfolio:'Новая работа',articles:'Новая статья',services:'Новая услуга'})[key]);
+const row=target.create(model.config);
+const name=fieldLabel(panel,'Название на русском',el('input'));
+const category=key==='portfolio'?'category':key==='services'?'section':'';
+if(category){
+const options=key==='portfolio'?model.config.portfolio.categories:model.config.services.sections;
+const picker=optionSelect(options.map(x=>[x.id,F.title(x.name||x.title,'ru')]),row[category]);
+fieldLabel(panel,category==='category'?'Категория':'Раздел',picker);
+picker.onchange=()=>{row[category]=picker.value;};
+}
+const slug=fieldLabel(panel,'Адрес страницы',el('input'));
+const help=el('p','Латинские буквы, цифры и дефис. После создания адрес можно изменить в параметрах.','hint');
+help.setAttribute('role','status');
+let manual=false;
+const cyr='абвгдеёжзийклмнопрстуфхцчшщъыьэюя';
+const lat='a b v g d e yo zh z i y k l m n o p r s t u f kh ts ch sh shch  y  e yu ya'.split(' ');
+const used=id=>at(target.path).some(x=>x.id===id)||
+(key!=='services'&&([...model.config.portfolio.items,...model.config.articles.items].some(x=>x.id===id)||Object.hasOwn(gallery,id)));
+function suggest(){
+const stem=name.value.toLowerCase().replace(/[а-яё]/g,c=>lat[cyr.indexOf(c)]).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+let id=stem,n=2;
+while(id&&used(id))id=stem+'-'+n++;
+slug.value=id;
+}
+name.oninput=()=>{if(!manual)suggest();};
+slug.oninput=()=>{manual=!!slug.value;};
+const next=button('Создать черновик',()=>{
+if(!name.value.trim()){help.textContent='Укажите название.';name.focus();return;}
+if(!/^[a-z0-9][a-z0-9-]*$/.test(slug.value)||used(slug.value)){
+help.textContent='Укажите свободный адрес латиницей, например '+key+'-1.';slug.focus();return;
+}
+row.title.ru=name.value.trim();row.id=slug.value;
+modal.close();group=target;lang='ru';add(row);
+},'primary');
+panel.append(help,next);
+for(const input of [name,slug])input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();next.click();}};
+name.focus();
+}
+const desk=window.AdminDesk({
+el,button,groups:F.groups,create:newRecord,
+photo(g,row){
+if(!['portfolio','articles'].includes(g.key))return '';
+const image=window.SITE_GALLERY(row,lang,gallery)[0];
+if(image)return previewUrl(image.thumb);
+const pending=!auth&&media.find(m=>m.work===galleryId(row));
+return pending?mediaUrl(pending):'';
+},
+open(g,index){
+if(modal.open)modal.close();
+group=g;selected=index;part='main';editing=true;render();$('record-title').focus();
+}
+});
 function overview(){
 workspace(false);
+desk.show(model.config,original,auth?[]:media);
 const root=$('collections');root.replaceChildren();
 F.groups.forEach(g=>{
 const b=button(g.name,()=>openGroup(g),'collection');
-b.append(el('strong',String(g.entries?g.entries.length:at(g.path).length)));root.append(b);
+b.append(el('strong',String(countRecords(g))));root.append(b);
 });
 }
 function drawNav(){
 const nav=$('sections');nav.replaceChildren();
+$('menu').textContent=(screen==='home'?'Разделы':group.name)+' ▾';
 F.groups.forEach(g=>{
 const b=button(g.name,()=>openGroup(g));
-b.append(el('small',String(g.entries?g.entries.length:at(g.path).length)));
+b.append(el('small',String(countRecords(g))));
 if(group===g&&screen!=='home'){b.classList.add('active');b.setAttribute('aria-current','page');}
 nav.append(b);
 });
@@ -123,6 +540,10 @@ $('overview').hidden=screen!=='home';$('home').setAttribute('aria-current',scree
 drawNav();$('section-title').textContent=group.name;$('section-title').tabIndex=-1;
 $('back').textContent=group.name;$('add').hidden=!group.create;
 $('add').textContent=({services:'Добавить услугу',portfolio:'Добавить работу',articles:'Добавить статью',reviews:'Добавить отзыв',links:'Добавить ссылку'})[group.key]||'Добавить';
+trashLabel();
+$('trash').onclick=openTrash;
+$('delete-record').hidden=!editing||!group.create;
+$('delete-record').onclick=()=>askDelete(selected,rows()[selected]);
 syncRoute(mode);updateState();
 if(screen==='home')overview();else if(editing)drawForm();else drawList();
 }
@@ -136,14 +557,18 @@ const b=button(text,()=>{move(arr,index,delta);refresh(delta);},'mini');
 b.disabled=index+delta<0||index+delta>=arr.length;parent.append(b);
 }
 }
-function add(){part='main';rows().unshift(group.create(model.config));selected=0;$('find').value='';editing=true;noteChange();render();$('form').querySelector('input,textarea')?.focus();}
+function add(row=group.create(model.config)){
+part='main';rows().unshift(row);selected=0;editing=true;
+noteChange();render();
+$('form').querySelector('input:not([type=file]),textarea')?.focus();
+}
 function optionSelect(entries,value){const s=el('select');entries.forEach(([id,label])=>{const o=el('option',label);o.value=id;s.append(o);});s.value=value;return s;}
 function choice(path,v){
 const c=model.config,k=path.at(-1);
 if(path.length!==currentPath().length+1)return;
 if(k==='section'&&group.key==='services')return c.services.sections.map(o=>[o.id,F.title(o.title,lang)]);
 if(k==='category'&&group.key==='portfolio')return c.portfolio.categories.map(o=>[o.id,F.title(o.name,lang)]);
-if(k==='group'&&group.key==='reviews')return Object.entries(c.reviews.groups).map(([id,t])=>[id,F.title(t,lang)]);
+if(k==='group'&&group.key==='reviews')return Object.entries(c.reviews.groups).filter(([id])=>id!=='projects').map(([id,t])=>[id,F.title(t,lang)]);
 }
 function appendChoices(parent,arr,path){
 const k=path.at(-1), article=path.includes('body')&&(k==='ru'||k==='en');
@@ -179,7 +604,14 @@ return;
 const options=choice(path,v);
 let input=options?optionSelect(options,v):el(typeof v==='string'&&(v.length>90||['body','description','short','lead','heroLead','quote','text','bio'].some(s=>path.includes(s)))?'textarea':'input');
 if(!options){if(typeof v==='boolean'){input.type='checkbox';input.checked=v;}else{if(typeof v==='number')input.type='number';input.value=v??'';}}
+const localized=(k==='en'||k==='ru')&&typeof v==='string'&&model.config.english?.enabled;
+const other=localized&&obj[k==='ru'?'en':'ru'];
 fieldLabel(parent,label,input);
+if(typeof other==='string'&&other.trim()&&path.length>1&&group.create&&(k==='en'||!v.trim())){
+const ref=el('details',undefined,'translation');
+ref.append(el('summary',k==='en'?'Оригинал на русском':'Английский вариант'),el('p',other));
+ref.open=!v.trim();parent.append(ref);
+}
 if(typeof v==='string'&&['avatar','image','photo'].includes(k)&&/^\/?assets\//.test(v)){
 const img=el('img',undefined,'field-image');img.alt=label;img.src=previewUrl('/'+v.replace(/^\//,''));parent.append(img);
 input.addEventListener('change',()=>{
@@ -218,7 +650,7 @@ function galleryId(row){
 return lang==='en'&&gallery[row.id+'-en']?row.id+'-en':row.id;
 }
 function originals(row){
-return gallery[galleryId(row)]||[];
+return window.SITE_GALLERY({...row,galleryEdits:null},lang,gallery);
 }
 function inspectPhoto(row,index){
 const original=originals(row)[index],key=original.jpg||original.src;
@@ -285,6 +717,30 @@ address?.querySelector('input')?.focus();notify('Укажите адрес ст�
 }
 part='photos';drawForm();
 }));
+if(bridge&&!auth&&row.id){
+const picker=el('input');picker.type='file';picker.accept='image/jpeg,image/png';picker.multiple=true;picker.hidden=true;
+const upload=button('Загрузить фото',()=>picker.click(),'mini');
+const target=galleryId(row);
+async function attach(files){
+if(!files.length||upload.disabled)return;
+upload.disabled=true;
+try{
+media=await AdminMedia.add(target,[...files]);
+notify('');desk.touch(row);updateState();
+if(editing&&rows()[selected]===row)drawForm();
+else if(screen==='home')overview();
+}catch(e){notify(e.message);}
+finally{picker.value='';upload.disabled=false;}
+}
+picker.onchange=()=>attach(picker.files);
+area.ondragover=e=>{e.preventDefault();area.classList.add('dragging');};
+area.ondragleave=()=>area.classList.remove('dragging');
+area.ondrop=e=>{e.preventDefault();area.classList.remove('dragging');attach(e.dataTransfer.files);};
+const controls=el('div',undefined,'photo-controls');
+controls.append(head.lastElementChild,upload,picker);head.append(controls);
+if(!photos.length&&!pending.length)controls.firstChild.hidden=true;
+if(pending.length)area.append(el('p','В черновике: '+pending.length+'. Все снимки и удаление доступны во вкладке «Фото».','hint'));
+}
 const grid=el('div',undefined,'filmstrip');
 function tile(src,label,open){
 const b=button('',open);const img=el('img');img.alt='';img.src=src;
@@ -295,7 +751,7 @@ pending.slice(0,Math.max(0,6-grid.children.length)).forEach(x=>{
 const url=URL.createObjectURL(x.file);mediaUrls.push(url);tile(url,'В черновике',()=>{part='photos';drawForm();});
 });
 moduleImages.slice(0,Math.max(0,6-grid.children.length)).forEach(({x,i})=>tile(previewUrl(x.image),F.title(x.title,lang)||'Блок с фото',()=>{part='blocks';drawForm(currentPath().concat('modules',i));}));
-if(grid.children.length)area.append(grid);else area.append(el('p','У записи пока нет фотографий.','hint'));
+if(grid.children.length)area.append(grid);else area.append(el('p',bridge&&!auth&&row.id?'Перетащите сюда JPG или PNG. Первый снимок станет обложкой после сборки.':'У записи пока нет фотографий.','hint'));
 root.append(area);
 }
 function photosForm(root,row){
@@ -306,9 +762,40 @@ const grid=el('div',undefined,'photo-grid');block.append(grid);
 function thumb(url,label){
 const fig=el('figure'),img=el('img');img.src=url;img.loading='lazy';img.alt=label;fig.append(img,el('figcaption',label));grid.append(fig);return fig;
 }
+const sortable=group.key==='portfolio'&&existing.length>1;
+const field=galleryId(row)===row.id?'galleryOrder':'galleryOrderEn';
+function swap(a,b){
+if(a===b||busy||stale||!grid.isConnected)return;
+const order=window.SITE_PHOTO_ORDER(row,lang,gallery);
+[order[a],order[b]]=[order[b],order[a]];
+const fallback={...row};delete fallback[field];
+if(same(order,window.SITE_PHOTO_ORDER(fallback,lang,gallery)))delete row[field];
+else row[field]=order;
+noteChange();drawForm();
+root.querySelectorAll('.photo-position')[b]?.focus();
+notify('Фото '+(a+1)+' и '+(b+1)+' поменялись местами.');
+}
+let dragFrom=null;
+if(sortable)block.insertBefore(el('p','Перетащите фото на другое или выберите его номер для обмена. Первое фото станет обложкой.','hint'),grid);
 existing.forEach((photo,i)=>{
 const fig=thumb(previewUrl(photo.thumb),i?'Фото '+(i+1):'Обложка');
-const action=button('Открыть',()=>inspectPhoto(row,i),'mini');fig.append(action);
+const action=button('Открыть',()=>inspectPhoto(row,i),'mini');
+if(!sortable){fig.append(action);return;}
+const select=el('select',undefined,'photo-position');
+select.setAttribute('aria-label','Поменять фото '+(i+1)+' местами с фото');
+existing.forEach((_,n)=>select.add(new Option(String(n+1),n+1,false,n===i)));
+select.disabled=stale;
+select.onchange=()=>swap(i,Number(select.value)-1);
+const controls=el('div',undefined,'photo-swap');controls.append(action,select);fig.append(controls);
+const img=fig.querySelector('img');img.draggable=true;
+img.ondragstart=e=>{dragFrom=i;e.dataTransfer.setData('text/plain',String(i+1));e.dataTransfer.effectAllowed='move';};
+img.ondragend=()=>{dragFrom=null;grid.querySelector('.swap-target')?.classList.remove('swap-target');};
+fig.ondragover=e=>{
+if(dragFrom===null||dragFrom===i)return;
+e.preventDefault();e.dataTransfer.dropEffect='move';fig.classList.add('swap-target');
+};
+fig.ondragleave=e=>{if(!fig.contains(e.relatedTarget))fig.classList.remove('swap-target');};
+fig.ondrop=e=>{e.preventDefault();fig.classList.remove('swap-target');if(dragFrom!==null)swap(dragFrom,i);dragFrom=null;};
 });
 pending.forEach(x=>{const url=URL.createObjectURL(x.file);mediaUrls.push(url);const fig=thumb(url,x.file.name);
 fig.append(button('Убрать',async()=>{try{media=await AdminMedia.remove([x]);drawForm(['gallery']);updateState();}catch(e){notify(e.message);}},'mini'));});
@@ -326,7 +813,10 @@ return '/assets/uploads/'+item.hash+(item.file.type==='image/png'?'.png':'.jpg')
 const draftThumbnails=new Map();
 function previewUrl(path){
 const pending=!auth&&media.find(x=>x.work==='@library'&&mediaPath(x)===path);
-if(!pending)return path;
+return pending?mediaUrl(pending):path;
+}
+function mediaUrl(pending){
+const path=mediaPath(pending);
 if(!draftThumbnails.has(path))draftThumbnails.set(path,URL.createObjectURL(pending.file));
 return draftThumbnails.get(path);
 }
@@ -468,6 +958,15 @@ const block={type,title:{ru:'',en:''},text:{ru:'',en:''}};if(type==='image')bloc
 }
 $('library-media').onclick=()=>{if(model)showMedia();};
 $('workspace').onclick=()=>{if(model)workspace();};
+$('menu').onclick=()=>{
+dialog('Разделы');
+const list=el('div',undefined,'mobile-list');
+for(const g of F.groups){
+const b=button(g.name,()=>{modal.close();openGroup(g);},'collection');
+b.append(el('strong',String(countRecords(g))));list.append(b);
+}
+panel.append(list);list.querySelector('button').focus();
+};
 $('home').onclick=goHome;$('crumb-home').onclick=goHome;
 function serviceWorks(root, service) {
 const works = model.config.portfolio.items;
@@ -531,6 +1030,26 @@ addWork.disabled = true;
 picker.onchange = () => { addWork.disabled = !picker.value; };
 root.append(addWork);
 }
+function workReview(root,row,path,expanded){
+const header=el('div',undefined,'section-head review-heading');
+header.append(el('h3','Отзыв клиента'),button('Все отзывы',()=>openGroup(F.groups.find(g=>g.key==='reviews')),'mini'));
+root.append(header,el('p','Отзыв появится в этой работе и в разделе «Отзывы» со ссылкой на неё.','hint'));
+if(!row.review){
+root.append(button('Добавить отзыв к работе',()=>{
+const blank=()=>({ru:'',en:''});
+row.review={name:blank(),text:blank(),role:blank(),source:blank()};
+noteChange();render();root.querySelector('input,textarea')?.focus();
+},'primary'));
+return;
+}
+for(const [key,label] of [['name','Имя клиента'],['text','Текст отзыва'],['role','Должность или роль (необязательно)'],['source','Источник и дата (необязательно)']]){
+if(Object.hasOwn(row.review,key))field(root,path.concat('review',key),label,expanded);
+else root.append(button('Добавить поле «'+label+'»',()=>{
+row.review[key]={ru:'',en:''};noteChange();drawForm();
+},'mini'));
+}
+root.append(button('Удалить отзыв',()=>askDelete(selected,row,row),'mini danger'));
+}
 function drawForm(openPath){
 const root=$('form'),expanded=Array.from(root.querySelectorAll('details[open]'),e=>e.dataset.path);
 if(openPath)for(let i=1;i<=openPath.length;i++)expanded.push(JSON.stringify(openPath.slice(0,i)));
@@ -543,38 +1062,37 @@ const main=group.first||keys.filter(k=>!skip.includes(k)).slice(0,8);
 const modular=['services','portfolio','articles'].includes(group.key);
 const prices=group.key==='services'?keys.filter(k=>/price|^calc$|^tariff/i.test(k)):[];
 const mainKeys=main.filter(k=>keys.includes(k)&&!prices.includes(k)&&(!modular||!['id','section','category'].includes(k)));
-const extra=keys.filter(k=>!skip.includes(k)&&!mainKeys.includes(k)&&!prices.includes(k)&&!['modules','galleryEdits','coverCaption','workIds'].includes(k));
+const extra=keys.filter(k=>!(group.key==='portfolio'&&k==='review')&&!skip.includes(k)&&!mainKeys.includes(k)&&!prices.includes(k)&&!['modules','previewPhoto','galleryOrder','galleryOrderEn','galleryEdits','coverCaption','workIds'].includes(k));
 const sections=[['main','Основное']];
 if(prices.length)sections.push(['prices','Цены']);
 if(group.key==='services')sections.push(['works','Примеры работ']);
+if(group.key==='portfolio')sections.push(['review','Отзыв']);
 if(modular)sections.push(['blocks','Блоки страницы']);
 if(['portfolio','articles'].includes(group.key))sections.push(['photos','Фото']);
 if(extra.length||group.create)sections.push(['settings','Параметры']);
 if(!sections.some(x=>x[0]===part))part='main';
 const nav=el('div',undefined,'form-sections');nav.setAttribute('role','group');nav.setAttribute('aria-label','Разделы карточки');
-sections.forEach(([id,label])=>{const b=button(label,()=>{part=id;drawForm();root.querySelector('[aria-pressed=true]')?.focus();});b.dataset.part=id;b.setAttribute('aria-pressed',String(part===id));nav.append(b);});
+sections.forEach(([id,label])=>{const b=button(label,()=>{part=id;syncRoute('replace');drawForm();root.querySelector('[aria-pressed=true]')?.focus();});b.dataset.part=id;b.setAttribute('aria-pressed',String(part===id));nav.append(b);});
 if(sections.length>1)root.append(nav);
 if(part==='main'&&['portfolio','articles'].includes(group.key))recordPhotos(root,row);
 if(part==='main'||part==='prices'||part==='settings'){
 const fields=part==='main'?mainKeys:part==='prices'?prices:extra;
 fields.forEach(k=>field(root,path.concat(k),human(k),expanded));
 }
+if(part==='review')workReview(root,row,path,expanded);
 if(part==='works')serviceWorks(root,row);
 if(part==='blocks')moduleEditor(root,row,path,expanded);
 if(part==='photos'){if(!row.id)root.append(el('p','Сначала укажите адрес страницы во вкладке «Параметры».','hint'));photosForm(root,row);const block=root.querySelector('[data-path="gallery"]');if(block)block.open=true;}
-if(part==='settings'&&group.create){const actions=el('div',undefined,'edit-actions');root.append(actions);if(row.id)actions.append(button('Настроить быстрый доступ',()=>workspace()));arrows(actions,rows(),selected,delta=>{selected+=delta;render();});actions.append(button('Удалить запись',()=>{if(confirm('Удалить «'+title(row,selected)+'» из черновика?')){rows().splice(selected,1);selected=Math.max(0,selected-1);editing=false;screen='list';noteChange();render();}},'mini danger'));}
+if(part==='settings'&&group.create){const actions=el('div',undefined,'edit-actions');root.append(actions);if(row.id)actions.append(button('Настроить быстрый доступ',()=>workspace()));arrows(actions,rows(),selected,delta=>{selected+=delta;render();});}
 }
-function collect(a,b,path,out){
-if(a===b)return;
-if(a&&b&&typeof a==='object'&&typeof b==='object'&&Array.isArray(a)===Array.isArray(b)){
-if(Array.isArray(a)&&a.every(x=>x&&x.id)&&b.every(x=>x&&x.id)){
-const before=new Map(a.map(x=>[x.id,x])),after=new Map(b.map(x=>[x.id,x]));
-if(a.length===b.length&&a.some((x,i)=>x.id!==b[i].id)&&a.every(x=>after.has(x.id)))out.push({path:path.map(human).join(' › ')+' · Порядок',before:a.map(x=>x.id).join(', '),after:b.map(x=>x.id).join(', ')});
-for(const id of new Set([...before.keys(),...after.keys()]))collect(before.get(id),after.get(id),path.concat(id),out);
-}else for(const k of new Set([...Object.keys(a),...Object.keys(b)]))collect(a[k],b[k],path.concat(k),out);
-}else out.push({path:path.map(human).join(' › '),before:a,after:b});
+function format(v){
+if(v===undefined)return '';
+if(!v||typeof v!=='object')return String(v);
+if(Array.isArray(v))return v.map(format).join(' · ')||'Пустой список';
+if(v.label)return [F.title(v.label,'ru')||'Без названия',v.url||v.handle||'Без адреса'].join(' · ');
+if((v.text||v.quote)&&v.name)return [F.title(v.name,'ru'),F.title(v.text||v.quote,'ru')].join(': ');
+return F.title(v.title||v.name||v.label,'ru')||v.id||JSON.stringify(v);
 }
-function format(v){if(v===undefined)return '';if(v&&typeof v==='object')return F.title(v.title||v.name||v.label,'ru')||v.id||JSON.stringify(v);return String(v);}
 function download(text){const u=URL.createObjectURL(new Blob([text],{type:'text/javascript;charset=utf-8'})),a=el('a');a.href=u;a.download='config.js';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);}
 function routeKeys(c){
 return JSON.stringify([c.english.enabled,...c.services.pages.map(x=>'service/'+x.id),...c.articles.items.map(x=>'article/'+x.id),...c.portfolio.items.map(x=>'work/'+x.category+'/'+x.id),...c.links.filter(x=>x.short).map(x=>'link/'+x.short)].sort());
@@ -601,14 +1119,29 @@ const nodes=Array.from(doc.body.children).filter(n=>n.matches('main.page, footer
 if(!nodes.some(n=>n.matches('main.page')))throw Error('Каркас страницы отсутствует.');
 const row=rows()[selected],page=({services:'service',articles:'article',portfolio:'work',reviews:'reviews',links:'home'})[group.key]||({contacts:'contacts',siteInfo:'site',articles:'articles',portfolio:'portfolio',services:'services',reviews:'reviews'})[currentPath()[0]]||'home';
 const attrs={page:page};if(row&&group.key==='services')attrs.svc=row.id;if(row&&group.key==='articles')attrs.article=row.id;if(row&&group.key==='portfolio'){attrs.work=row.id;attrs.cat=row.category;}
-const uploads={};
+const uploads={}, pending=[];
+if(!auth&&row?.id&&['work','article'].includes(page)){
+for(const x of media.filter(item=>item.work===galleryId(row))){
+if(!panel.contains(loading)||!modal.open)return;
+const bitmap=await createImageBitmap(x.file);
+try{
+const scale=Math.min(1,1440/Math.max(bitmap.width,bitmap.height));
+const canvas=el('canvas');
+const w=canvas.width=Math.max(1,Math.round(bitmap.width*scale));
+const h=canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+canvas.getContext('2d').drawImage(bitmap,0,0,w,h);
+const src=canvas.toDataURL(x.file.type,.88);
+pending.push({src,thumb:src,w,h,tw:w,th:h});
+}finally{bitmap.close();}
+}
+}
 const content=JSON.stringify([row,model.config.hero]);
 if(!auth)for(const x of media.filter(p=>p.work==='@library'&&content.includes(mediaPath(p).slice(1)))){
 uploads[mediaPath(x)]=await new Promise((ok,fail)=>{const reader=new FileReader();reader.onload=()=>ok(reader.result);reader.onerror=fail;reader.readAsDataURL(x.file);});
 }
 if(!modal.open||!panel.contains(loading))return;
 const frame=el('iframe',undefined,'preview-loading');frame.title='Страница с вашими изменениями';frame.setAttribute('sandbox','allow-scripts');frame.src='/admin/preview.html';
-frame.addEventListener('load',()=>frame.contentWindow.postMessage({type:'kb-preview',uploads,config:model.config,lang:lang,attrs:attrs,css:previewStyle,shell:nodes.map(n=>n.outerHTML).join(''),theme:matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'},'*'),{once:true});
+frame.addEventListener('load',()=>frame.contentWindow.postMessage({type:'kb-preview',uploads,pending,config:model.config,lang:lang,attrs:attrs,css:previewStyle,shell:nodes.map(n=>n.outerHTML).join(''),theme:matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'},'*'),{once:true});
 const response=e=>{if(e.source!==frame.contentWindow)return;if(e.data?.type==='kb-preview-done'){loading.remove();frame.classList.remove('preview-loading');}if(e.data?.type==='kb-preview-error')loading.textContent='Не удалось показать страницу.';};
 window.addEventListener('message',response);modal.addEventListener('close',()=>{window.removeEventListener('message',response);frame.remove();},{once:true});panel.append(frame);
 }
@@ -617,56 +1150,115 @@ async function requestBuild(path,data){
 const res=await fetch('/__editor/'+path,{method:'POST',headers:{'Content-Type':'application/json','X-Editor-Token':bridge},body:JSON.stringify(data)});
 const result=await res.json();if(!res.ok)throw Error(result.error||'Ошибка локальной сборки.');return result;
 }
-async function revisionOf(text){return await checksum(text)+media.map(x=>':'+x.work+':'+x.hash).join('');}
-function showJob(job,text){
+async function revisionOf({text,files}){return await checksum(text)+files.map(x=>':'+x.work+':'+x.hash).join('');}
+function showJob(job,batch){
 dialog('Локальная сборка');
+panel.append(el('strong','Выбрано '+batch.count+' из '+batch.total));
 const page=el('a','Открыть собранный сайт ↗');page.href=job.url+'/';page.target='_blank';page.rel='noopener';
 panel.append(el('p','Страницы, карта сайта и поисковая разметка готовы.','hint'),page);
 panel.append(button('Применить к локальному проекту',()=>run(async()=>{
-if(text!==model.text())throw Error('Черновик изменился. Повторите сборку.');
-const result=await requestBuild('apply',{hash:await revisionOf(text)});
-if(media.length)media=await AdminMedia.remove(media);
+ensureCurrent(batch);
+const result=await requestBuild('apply',{hash:await revisionOf(batch)});
+if(batch.files.length)media=await AdminMedia.remove(batch.files);
 await loadGallery().catch(()=>{});
-localStorage.removeItem(key);openData(text,'local',false);dialog('Изменения применены');
-panel.append(el('p','Локальный сайт обновлён. Резервная копия: '+result.backup));
+const rest=finish(batch);dialog('Изменения применены');
+panel.append(el('p','Локальный сайт обновлён.'+rest+' Резервная копия: '+result.backup));
 }),'primary'));
 }
-async function prepare(text){
-const revision=await revisionOf(text);
+async function prepare(batch){
+ensureCurrent(batch);
+const revision=await revisionOf(batch);
 const existing=await (await fetch('/__editor/job',{cache:'no-store'})).json();
-if(existing.status==='ready'&&existing.hash===revision){showJob(existing,text);return;}
-if(existing.status!=='building')await requestBuild('build',{source:text,base:await checksum(base),photos:await AdminMedia.payload(media)});
+if(existing.status==='ready'&&existing.hash===revision){showJob(existing,batch);return;}
+if(existing.status!=='building')await requestBuild('build',{source:batch.text,base:await checksum(batch.base),photos:await AdminMedia.payload(batch.files)});
 dialog('Собираю локальную копию');panel.append(el('p','Готовлю страницы на русском и английском. Можно закрыть окно и вернуться к сборке через проверку изменений.','hint'));
 while(modal.open){
 await new Promise(ok=>setTimeout(ok,1500));
 if(!modal.open||$('dialog-title').textContent!=='Собираю локальную копию')return;
 const job=await (await fetch('/__editor/job',{cache:'no-store'})).json();
 if(job.status==='error')throw Error(job.error);
-if(job.status==='ready'){if(job.hash!==revision)throw Error('Завершена другая сборка. Запустите свою ещё раз.');showJob(job,text);return;}
+if(job.status==='ready'){if(job.hash!==revision)throw Error('Завершена другая сборка. Запустите свою ещё раз.');showJob(job,batch);return;}
 }
+}
+function ensureCurrent(batch){
+checkVersion();
+if(stale||batch.full!==model.text()||batch.base!==base)throw Error('Черновик изменился. Повторите проверку.');
+}
+function checkpoint(config){
+const exists=item=>{
+if(item.work)return !!config.portfolio.items.find(x=>x.id===item.work)?.review;
+const path=F.groups.find(g=>g.key===item.target).path,r=item.record;
+return at(path,config).some(x=>r.id?x.id===r.id:same(x,r));
+};
+const kept=savedTrash.filter(x=>trash.some(y=>same(x,y))||!exists(x));
+return trash.filter(x=>!savedTrash.some(y=>same(x,y))&&!exists(x)).concat(kept);
+}
+function finish(batch){
+const {text,full}=batch;
+const pending=!same(parse(text).config,model.config);
+const snapshot=pending?checkpoint(parse(text).config):trash;
+clearTimeout(timer);
+storeData(pending?full:null,trash,snapshot,text);
+openData(text,key.slice('kb-editor-v1:'.length));
+return pending||(!auth&&media.length)?' Остальные изменения оставлены в черновике.':'';
 }
 function review(){
-const invalid=$('form').querySelector(':invalid');if(invalid){invalid.reportValidity();return;}
-persist();const text=model.text(),errors=F.validate(model.config),changes=[];collect(parse(base).config,model.config,[],changes);
-dialog('Проверка изменений');
-errors.forEach(e=>problem(e));if(stale)problem('Исходная версия изменилась. Скачайте черновик перед загрузкой актуальной версии.');
-const list=el('div');changes.slice(0,100).forEach(c=>{const line=el('div',undefined,'change');line.append(el('small',c.path));if(c.before!==undefined)line.append(el('del','Было: '+format(c.before)));if(c.after!==undefined)line.append(el('ins','Стало: '+format(c.after)));list.append(line);});
-panel.append(el('p','Изменений: '+changes.length+'.'),list);
-if(changes.length>100)panel.append(el('p','Показаны первые 100 изменений.','hint'));
-panel.append(button('Скачать config.js',()=>download(text)));
-if(!auth&&media.length){
-panel.append(el('p','Фотографий к добавлению: '+media.length+'.','hint'));
-const ids=new Set([...model.config.portfolio.items,...model.config.articles.items].map(x=>x.id));
+persist();
+const plan=window.AdminSelection(original,model.config);
+const photos=(auth?[]:media).map(file=>({file,checked:true,path:'Фото · '+(file.work==='@library'?'Медиатека':file.work),after:file.file.name}));
+const choices=plan.changes.concat(photos),full=model.text();
+dialog('Проверка изменений');modal.scrollTop=0;
+panel.append(el('p','Отметьте, что применить сейчас. Остальные изменения останутся в черновике.','hint'));
+const controls=el('div',undefined,'selection-head'),master=el('input'),caption=el('label','Выбрать всё');
+master.type='checkbox';caption.prepend(master);controls.append(caption);panel.append(controls);
+const list=el('div',undefined,'selection-list'),inputs=[];
+for(const c of choices){
+const label=el('label',undefined,'selection-line'),box=el('input'),line=el('span',undefined,'change');
+box.type='checkbox';box.checked=true;inputs.push(box);
+box.onchange=()=>{c.checked=box.checked;refresh();};
+line.append(el('small',c.path));
+if(c.before!==undefined)line.append(el('del','Было: '+format(c.before)));
+if(c.after!==undefined)line.append(el('ins','Стало: '+format(c.after)));
+label.append(box,line);list.append(label);
+}
+const warnings=el('div'),actions=el('div',undefined,'review-actions'),count=el('strong');
+warnings.setAttribute('role','status');count.setAttribute('aria-live','polite');
+panel.append(list,warnings);
+desk.review(panel,model.config,original,auth?[]:media);
+panel.append(actions);
+master.onchange=()=>{choices.forEach((c,i)=>inputs[i].checked=c.checked=master.checked);refresh();};
+function refresh(){
+const n=choices.filter(x=>x.checked).length;
+master.checked=!!n&&n===choices.length;master.indeterminate=!!n&&!master.checked;
+count.textContent='Выбрано '+n+' из '+choices.length;
+warnings.replaceChildren();actions.replaceChildren(count);
+if(!n){warnings.append(el('p','Выберите хотя бы одно изменение.','hint'));return;}
+const selected=parse(base);
+plan.apply(selected.config);
+const text=plan.changes.every(x=>x.checked)?full:selected.text();
+const config=parse(text).config,files=photos.filter(x=>x.checked).map(x=>x.file);
+const batch={text,files,full,base,count:n,total:choices.length};
+const errors=F.validate(config);
+if(stale)errors.push('Исходная версия изменилась. Скачайте черновик перед загрузкой актуальной версии.');
+const ids=new Set([...config.portfolio.items,...config.articles.items].map(x=>x.id));
 for(const id of [...ids])if(gallery[id+'-en'])ids.add(id+'-en');
-for(const x of media)if(x.work!=='@library'&&!ids.has(x.work)){problem('Для фото «'+x.file.name+'» отсутствует запись '+x.work+'. Верните адрес записи или сбросьте черновик.');return;}
+for(const x of photos){
+const f=x.file;
+if(x.checked&&f.work!=='@library'&&!ids.has(f.work))errors.push('Для фото «'+f.file.name+'» выберите запись '+f.work+'.');
+if(!x.checked&&f.work==='@library'&&text.includes(mediaPath(f).slice(1)))errors.push('Для выбранных правок нужно фото «'+f.file.name+'».');
 }
-if(errors.length||(!changes.length&&(auth||!media.length))||stale)return;
-if(bridge&&!auth){panel.append(button('Собрать локальную версию',()=>prepare(text).catch(e=>problem(e.message)),'primary'));return;}
-panel.append(el('p',auth?'Запись изменит конфиг выбранной ветки. Для новых страниц, статического текста и поисковой разметки нужна сборка сайта.':'Можно записать конфиг в исходный файл проекта. Страницы и поисковая разметка обновятся при сборке сайта.','hint'));
-if(auth&&routeKeys(parse(base).config)!==routeKeys(model.config)){
-panel.append(el('p','Изменился набор адресов. Скачайте конфиг и пересоберите проект, чтобы ссылки вели на готовые страницы.','hint'));return;
+actions.append(button('Скачать config.js',()=>download(text)));
+if(auth&&routeKeys(original)!==routeKeys(config))errors.push('Изменился набор адресов. Скачайте конфиг и пересоберите сайт.');
+for(const message of errors)warnings.append(el('p',message,'dialog-error'));
+if(errors.length)return;
+if(bridge&&!auth){
+actions.append(button('Собрать локальную версию',()=>prepare(batch).catch(e=>problem(e.message)),'primary'));
+}else{
+warnings.append(el('p',auth?'Запись в '+auth.repo+' / '+auth.branch+'.':'Запись в файл проекта. Страницы обновятся после сборки.','hint'));
+actions.append(button(auth?'Сохранить в GitHub':'Записать в файл проекта',()=>run(()=>save(batch)),'primary'));
 }
-panel.append(button(auth?'Сохранить в GitHub':'Записать в файл проекта',()=>run(()=>save(text)),'primary'));
+}
+refresh();
 }
 async function localFile(){const r=await fetch('/assets/js/config.js',{cache:'no-store'});if(!r.ok)throw Error('Не удалось загрузить конфиг сайта.');if(!bridge&&location.hostname==='127.0.0.1'&&r.headers.get('X-Local-Site-Editor')==='1'){const session=await (await fetch('/__editor/session',{cache:'no-store'})).json();bridge=session.token;media=await AdminMedia.list();}return r.text();}
 async function api(a,options={}){
@@ -688,8 +1280,9 @@ throw error;
 }
 async function remoteFile(a){const f=await api(a);if(!f.sha||typeof f.content!=='string')throw Error('GitHub не вернул содержимое файла.');return {sha:f.sha,text:new TextDecoder().decode(Uint8Array.from(atob(f.content),c=>c.charCodeAt(0)))};}
 function encode(s){const bytes=new TextEncoder().encode(s);let raw='';for(let i=0;i<bytes.length;i+=16000)raw+=String.fromCharCode(...bytes.subarray(i,i+16000));return btoa(raw);}
-async function save(text){
-if(stale||text!==model.text())throw Error('Проверьте изменения ещё раз.');
+async function save(batch){
+ensureCurrent(batch);
+const {text}=batch;
 if(auth){
 const fresh=await remoteFile(auth);
 if(fresh.sha!==sha&&fresh.text!==text){stale=true;throw Error('Файл на GitHub изменился. Черновик сохранён. Скачайте его перед сбросом.');}
@@ -700,10 +1293,10 @@ const target=handle||(await showOpenFilePicker({multiple:false,types:[{descripti
 if(await (await target.getFile()).text()!==base)throw Error('Содержимое выбранного файла отличается. Правки сохранены в черновике.');
 const writer=await target.createWritable();await writer.write(text);await writer.close();handle=target;
 }
-clearTimeout(timer);try{localStorage.removeItem(key);}catch(e){}stored='';base=text;model=parse(text);dirty=false;modal.close();render();notify(auth?'Конфиг сохранён в GitHub.':'Конфиг записан в выбранный файл.');
+const rest=finish(batch);modal.close();notify((auth?'Конфиг сохранён в GitHub.':'Конфиг записан в выбранный файл.')+rest);
 }
 async function run(fn){
-if(busy)return;busy=true;$('close').disabled=true;const buttons=Array.from(panel.querySelectorAll('button'));buttons.forEach(b=>b.disabled=true);
+if(busy)return;busy=true;$('close').disabled=true;const buttons=Array.from(panel.querySelectorAll('button:not(:disabled)'));buttons.forEach(b=>b.disabled=true);
 try{await fn();}catch(e){if(e.name!=='AbortError'){if(modal.open)problem(e.message||'Ошибка соединения. Черновик сохранён.');else notify(e.message);}}
 finally{busy=false;$('close').disabled=false;buttons.forEach(b=>b.disabled=false);updateState();}
 }
@@ -735,20 +1328,35 @@ token.value='';
 const f=await remoteFile(a);parse(f.text);persist();
 const scope=a.repo+'/'+a.branch,transfer=dirty&&!stale&&JSON.stringify(parse(base).config)===JSON.stringify(parse(f.text).config);
 const old=transfer?JSON.stringify(model.config):null;
+const moved=transfer?trash.filter(x=>!savedTrash.some(y=>same(x,y))):[];
 openData(f.text,scope);auth=a;sha=f.sha;handle=null;
-if(old&&!dirty){reconcile(model.config,JSON.parse(old));noteChange();persist();}
+if(old&&!dirty){trash=[...moved,...trash];reconcile(model.config,JSON.parse(old));noteChange();persist();}
 modal.close();render();notify('Подключено к выбранной ветке.');
 }),'primary'));
 }
 $('preview').onclick=()=>preview().catch(e=>problem(e.message));
-$('add').onclick=add;$('account').onclick=account;$('review').onclick=review;$('reset').onclick=reset;
+$('add').onclick=()=>newRecord(group.key);$('account').onclick=account;$('review').onclick=review;$('reset').onclick=reset;
 $('close').onclick=()=>modal.close();modal.oncancel=e=>{if(busy)e.preventDefault();};
 $('back').onclick=()=>{editing=false;screen='list';render();$('find').focus();};
 $('record-title').tabIndex=-1;
 for(const l of ['ru','en'])$(l).onclick=()=>{lang=l;render();};
+function forgetFields(){panel.querySelectorAll('input[type=password]').forEach(field=>field.value='');}
+modal.addEventListener('close',()=>{
+forgetFields();connecting?.close();connecting=null;
+});
+setInterval(async()=>{
+if(!shared||busy||document.hidden||!modal.open||!panel.querySelector('[data-bin="list"]'))return;
+const session=shared,view=panel.querySelector('[data-bin="list"]'),old=JSON.stringify(session.data);
+await run(async()=>{
+await session.refresh();
+if(modal.open&&panel.contains(view)&&old!==JSON.stringify(session.data))showTrash();
+});
+},60000);
+window.addEventListener('pageshow',refreshTrash);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshTrash();});
 window.addEventListener('pagehide',()=>{
-const field=panel.querySelector('input[type=password]');
-if(field)field.value='';
+forgetFields();
+if(shared||connecting){disconnectTrash();connecting?.close();connecting=null;leftGithub=true;document.body.hidden=true;}
 if(auth||githubRequest){
 leftGithub=true;
 if(auth)auth.token='';
@@ -766,7 +1374,12 @@ if(event.persisted&&leftGithub)location.reload();
 window.addEventListener('beforeunload',event=>{
 if(dirty){persist();if(stale||!stored){event.preventDefault();event.returnValue='';}}
 });
-window.addEventListener('storage',e=>{if(e.key===key&&e.newValue!==(stored||null)){stale=true;updateState();notify('Черновик открыт в другой вкладке. Проверьте версию перед сохранением.');}});
+window.addEventListener('storage',e=>{
+if(!shared&&e.key===bin.passwordKey&&modal.open&&panel.querySelector('[data-bin="list"]'))showTrash();
+if(e.key!==key||e.newValue===(stored||null))return;
+if(bin.prune(stored,Date.now())===(e.newValue||'')){refreshTrash();return;}
+stale=true;updateState();notify('Черновик открыт в другой вкладке. Проверьте версию перед сохранением.');
+});
 async function loadGallery(){
 const res=await fetch('/assets/portfolio/photos.js',{cache:'no-store'});
 if(!res.ok)return;
