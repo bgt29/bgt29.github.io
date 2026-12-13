@@ -428,6 +428,8 @@ box-shadow:
 overflow: hidden;
 transition: box-shadow .5s var(--ease);
 }
+.avatar, .avatar img, .crumbs__me img { -webkit-user-select: none; user-select: none; }
+.avatar img::selection, .crumbs__me img::selection { background: transparent; }
 .avatar img { width: 100%; height: 100%; object-fit: cover; }
 .status {
 display: inline-flex; align-items: center; gap: 7px;
@@ -1441,6 +1443,9 @@ color: var(--text-dim); font-size: calc(14px * var(--fs-k, 1));
 .contact-map-links,
 .contact-topics__links { grid-column: 2; }
 }
+@media (max-width: 450px) {
+.contact-map-links { display: grid; justify-items: start; }
+}
 .svc-kit {
 display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 0;
 overflow: hidden;
@@ -1783,7 +1788,14 @@ font-size: 15px; font-weight: 600;
 transition: transform .25s var(--ease), box-shadow .25s;
 }
 .cta-btn:hover { transform: translateY(-1px); box-shadow: var(--shadow-lift); }
-:is(.intro__services, .work-page__order, .art__calculator) { margin-top: 14px; }
+.intro__actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.intro__actions .cta-btn { margin: 0; justify-content: center; min-height: 44px; }
+.intro__contacts { background: transparent; color: var(--text); border: 1px solid var(--stroke); padding-block: 10px; }
+.intro__contacts:hover { border-color: var(--stroke-hover); }
+@media (max-width: 420px) {
+.intro__actions .cta-btn { flex: 1 0 auto; padding-inline: 12px; }
+}
+:is(.work-page__order, .art__calculator) { margin-top: 14px; }
 :is(.intro__services, .work-page__order, .art__calculator) svg { flex: none; }
 .work-page__actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
 .work-page__actions .cta-btn { justify-content: center; margin-top: 0; border: 1px solid transparent; }
@@ -2257,6 +2269,10 @@ will-change: transform, opacity;
 .qr[open]::backdrop { animation: qrFade .45s ease-out; }
 @keyframes qrRise { from { translate: 0 34px; scale: .9; } }
 @keyframes qrFade { from { opacity: 0; } }
+.qr[open].is-closing { animation: qrOut .2s cubic-bezier(.4, 0, 1, 1) both; }
+.qr[open].is-closing::backdrop { animation: qrFadeOut .2s ease-in both; }
+@keyframes qrOut { to { opacity: 0; translate: 0 18px; scale: .94; } }
+@keyframes qrFadeOut { to { opacity: 0; } }
 .qr--flat[open] { position: fixed; inset: 0; z-index: 100; margin: auto; width: fit-content; height: fit-content; }
 html:has(.qr[open]) { overflow: hidden; scrollbar-gutter: stable; }
 .qr__card {
@@ -2374,8 +2390,9 @@ html.vt-nav .tabs, html.vt-nav .tools, html.vt-nav .intro,
 html.vt-nav .intro .intro__qr { animation: none; }
 html.vt-leave .page { view-transition-name: page-out; }
 html.vt-enter .page { view-transition-name: page-in; }
-::view-transition-old(page-out) { animation: tabOut .07s ease-in both; }
-::view-transition-new(page-in) { animation: pageFadeIn .18s cubic-bezier(.15, .65, .35, 1) .07s both; }
+::view-transition-old(page-out) { animation: tabOut .26s ease-in-out both; }
+::view-transition-new(page-in) { animation: pageFadeIn .3s ease-in-out both; }
+html.crumb-return .page { animation: pageFadeIn .26s ease-out; }
 html.vt-nav:not(.motion-done) .fade { opacity: 1; translate: none; scale: none; transition: none; }
 .tabs { position: relative; }
 .tabs__item { position: relative; z-index: 1; }
@@ -2497,12 +2514,6 @@ animation-delay: calc(50ms + var(--i, 3) * 22ms);
 .accent.just-on .accent__dot { animation: dotPop .55s var(--spring-bounce); }
 @keyframes tickPop { from { opacity: 0; scale: .3; rotate: -35deg; } }
 @keyframes dotPop { 40% { scale: 1.3; } }
-.qr[open] .qr__code svg { animation: qrCodeIn .9s var(--spring-bounce) .1s backwards; }
-@keyframes qrCodeIn { from { opacity: 0; scale: .8; } }
-.qr[open].is-closing { animation: qrOut .22s cubic-bezier(.4, 0, 1, 1) both; }
-.qr[open].is-closing::backdrop { animation: qrFadeOut .22s ease-in both; }
-@keyframes qrOut { to { opacity: 0; translate: 0 18px; scale: .94; } }
-@keyframes qrFadeOut { to { opacity: 0; } }
 .panel__season {
 display: flex; align-items: center; justify-content: space-between; gap: 10px;
 min-height: 44px; margin: -6px 0 14px; border-bottom: 1px solid var(--stroke);

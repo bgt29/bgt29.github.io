@@ -746,14 +746,15 @@ if (U.page === 'contacts' && C.contacts) {
 var contact = C.contacts;
 var mapLinks = [
 [contact.yandexMapUrl, LANG === 'en' ? 'Yandex Maps' : 'Яндекс Карты'],
-[contact.mapUrl, '2ГИС']
+[contact.mapUrl, '2ГИС'],
+[contact.googleMapUrl, LANG === 'en' ? 'Google Maps' : 'Google Карты']
 ].filter(function (link) { return link[0]; }).map(function (link) {
 var label = LANG === 'en' && link[1] === '2ГИС' ? '2GIS' : link[1];
 return '<a class="contact-text-link" href="' + esc(link[0]) + '" target="_blank" rel="noopener">' +
 U.icon('out', 16) + '<span>' + esc(label) + '</span></a>';
 }).join('');
 var contactTitle = T(contact.title);
-var contactPlace = [T(contact.city), T(contact.region)].filter(Boolean).join(', ');
+var contactPlace = [T(contact.city), T(contact.region), T(contact.country)].filter(Boolean).join(', ');
 var serviceConfig = C.services || {};
 var mail = (C.links || []).find(function (link) { return link && /^mailto:/i.test(T(link.url)); });
 box.innerHTML = crumbs([], contactTitle) +

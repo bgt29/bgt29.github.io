@@ -229,9 +229,13 @@ return '<span class="bio__chips">' + chips.slice(0, -2).join('') +
 '<span class="bio__chip-pair">' + chips.slice(-2).join('') + '</span></span>';
 }
 return '<span class="bio__line">' + esc(typo(s)) + '</span>';
-}).join('') + (HAS_SERVICES
-? '<a class="cta-btn intro__services" href="' + pathFor(LANG, 'services') + '">' +
-esc(UI.servicesHeading) + icon('arrow', 16) + '</a>'
+}).join('') + (HAS_SERVICES || C.contacts
+? '<span class="intro__actions">' +
+(HAS_SERVICES ? '<a class="cta-btn intro__services" href="' + pathFor(LANG, 'services') + '">' +
+esc(UI.servicesHeading) + icon('arrow', 16) + '</a>' : '') +
+(C.contacts ? '<a class="cta-btn intro__contacts" href="' + pathFor(LANG, 'contacts') + '">' +
+esc(T(C.contacts.title)) + '</a>' : '') +
+'</span>'
 : ''));
 fill('about', aboutFacts(h));
 }

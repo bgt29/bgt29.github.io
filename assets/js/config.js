@@ -1560,6 +1560,8 @@ en: 'Contact Kirill Buldakov about PC builds, computer servicing, photography an
 },
 city: { ru: 'Череповец', en: 'Cherepovets' },
 region: { ru: 'Вологодская область', en: 'Vologda Oblast' },
+country: { ru: 'Россия', en: 'Russia' },
+googleMapUrl: 'https://www.google.com/maps?cid=4829376969877551163',
 mapUrl: 'https://2gis.ru/cherepovets/firm/70000001119735144',
 yandexMapUrl: 'https://yandex.ru/maps/org/208972096319/',
 areas: [

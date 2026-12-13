@@ -362,6 +362,27 @@ root.classList.add('motion');
 setTimeout(function () {
 if (!root.classList.contains('motion-go')) root.classList.add('motion-fail');
 }, 2500);
+var crumbKey = 'site-crumb-target', returning = false;
+try {
+var pending = sessionStorage.getItem(crumbKey);
+sessionStorage.removeItem(crumbKey);
+if (pending) {
+var crumb = JSON.parse(pending);
+returning = crumb.path === location.pathname && Date.now() - crumb.time < 10000;
+}
+} catch (e) {}
+document.addEventListener('click', function (e) {
+if (e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+var link = e.target.closest && e.target.closest('.crumbs a');
+if (!link || link.target || link.origin !== location.origin) return;
+try {
+sessionStorage.setItem(crumbKey, JSON.stringify({ path: link.pathname, time: Date.now() }));
+} catch (err) {}
+});
+function fadeReturn() {
+if (returning) root.classList.add('vt-nav', 'crumb-return');
+}
+if (!('onpagereveal' in window)) fadeReturn();
 function pageLayer(e, name) {
 if (!e.viewTransition) return;
 root.classList.add(name);
@@ -374,7 +395,9 @@ pageLayer(e, 'vt-leave');
 });
 window.addEventListener('pagereveal', function (e) {
 root.classList.remove('vt-leave');
-if (e.viewTransition) root.classList.add('vt-nav');
+if (!e.viewTransition) { fadeReturn(); return; }
+root.classList.add('vt-nav');
+e.viewTransition.ready.catch(fadeReturn);
 pageLayer(e, 'vt-enter');
 });
 }
