@@ -14,7 +14,7 @@ const template=document.createElement('template');template.innerHTML=data.shell;
 document.body.replaceChildren(template.content);
 for(const [key,value] of Object.entries(data.attrs))document.body.setAttribute('data-'+key,value);
 document.addEventListener('click',e=>{if(e.target.closest('a')){e.preventDefault();e.stopImmediatePropagation();}},true);
-for(const path of ['/assets/js/i18n.js','/assets/js/icons.js','/assets/portfolio/photos.js','/assets/js/portfolio.js','/assets/js/app.js']){
+for(const path of ['/assets/js/i18n.js','/assets/js/icons.js','/assets/portfolio/photos.js','/assets/js/related.js','/assets/js/portfolio.js','/assets/js/app.js']){
 await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=path;s.onload=resolve;s.onerror=reject;document.head.append(s);});
 if(path==='/assets/portfolio/photos.js'&&data.pending?.length){
 const id=data.attrs.work||data.attrs.article;

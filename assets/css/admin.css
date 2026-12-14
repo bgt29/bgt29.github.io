@@ -305,3 +305,17 @@ button.danger{color:var(--danger)}
 .an-pop strong{display:block;color:var(--blue);margin-bottom:4px}
 @media(max-width:370px){#an-summary small{align-items:flex-start}#an-summary .an-info{margin-left:0}}
 @media(max-width:520px){.analytics .an-info{width:28px;height:28px;margin-block:-5px}.an-pop{font-size:13px}}
+.related-settings { display:grid; gap:16px; min-width:0; grid-template-columns:minmax(0,1fr); }
+.related-block { padding:14px; border:1px solid var(--line); border-radius:14px; background:var(--paper); min-width:0; }
+.related-block h3 { font-size:17px; margin:0 0 6px; }
+.related-block .hint { margin:0 0 12px; }
+.related-settings select,.related-settings input { width:100%; min-width:0; max-width:100%; text-overflow:ellipsis; }
+.related-line { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:10px 0; border-top:1px solid var(--line); }
+.related-line strong,.related-line span,.related-line input { flex:1 1 190px; min-width:0; overflow-wrap:anywhere; }
+.related-line small { color:var(--blue); font-weight:600; }
+.related-line button { margin:0; }
+.related-settings [data-rt="result"] { background:var(--tint); }
+@media(max-width:600px) {
+.related-block { padding:11px; }
+.related-line strong,.related-line span { flex-basis:100%; }
+}

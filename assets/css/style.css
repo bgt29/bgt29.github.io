@@ -893,6 +893,7 @@ display: block; width: 100%; height: 100%; object-fit: cover;
 transition: transform .5s var(--ease);
 }
 .work[href*="/portfolio/apps/"] .work__cover { aspect-ratio: 4 / 3; }
+.work__cover img[src*="/studio-portraits/"] { object-position: 50% 12%; }
 .work:hover .work__cover img { transform: scale(1.03); }
 .work__count {
 position: absolute; top: 10px; right: 10px;
@@ -1864,6 +1865,7 @@ transition: transform .25s var(--ease), box-shadow .25s;
 .work-page__actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
 .work-page__actions .cta-btn { justify-content: center; margin-top: 0; border: 1px solid transparent; }
 .work-page__actions svg { flex: none; }
+.work-page > .svc-links__item[href*="/portfolio/"] { margin-top: 10px; max-width: 100%; overflow-wrap: anywhere; }
 .work-page__actions .work-page__project--secondary {
 border-color: var(--stroke); background: var(--card); color: var(--text);
 }

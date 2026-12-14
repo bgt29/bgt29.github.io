@@ -424,7 +424,7 @@ return rowKeys.get(row);
 function syncRoute(mode){
 const slug=editing&&rows()[selected]?recordKey(rows()[selected],selected):'';
 const hash='#'+((screen==='home'||screen==='stats')?screen:group.key+(slug?'/'+encodeURIComponent(slug):'')+
-(slug&&group.key==='portfolio'&&part==='review'?'/review':''));
+(slug&&group.key==='portfolio'&&['review','related'].includes(part)?'/'+part:''));
 if(location.hash!==hash)history[mode==='replace'?'replaceState':'pushState'](null,'',hash);
 }
 function restoreRoute(){
@@ -434,7 +434,7 @@ if(!g){editing=false;screen=section==='stats'?'stats':'home';}
 else{
 group=g;let slug='';try{slug=decodeURIComponent(encoded||'');}catch{}
 const index=slug?rows().findIndex((row,i)=>slug.startsWith('~')?rowKeys.get(row)===slug:recordKey(row,i)===slug):-1;
-selected=Math.max(0,index);editing=index>=0;screen=editing?'card':'list';part=editing&&section==='portfolio'&&tab==='review'?'review':'main';
+selected=Math.max(0,index);editing=index>=0;screen=editing?'card':'list';part=editing&&section==='portfolio'&&['review','related'].includes(tab)?tab:'main';
 }
 if(modal.open)modal.close();render('replace');
 }
@@ -1034,6 +1034,130 @@ addWork.disabled = true;
 picker.onchange = () => { addWork.disabled = !picker.value; };
 root.append(addWork);
 }
+function relatedWorks(root,row){
+const catalog=model.config.portfolio.items;
+const others=catalog.filter(w=>w.id&&w.id!==row.id);
+const same=others.filter(w=>w.category===row.category);
+const label=id=>F.title(others.find(w=>w.id===id)?.title,lang)||id;
+const box=el('div',undefined,'related-settings');
+root.append(box);
+const tags=row.relatedTags||[],pins=row.relatedPins||[],excluded=row.relatedExclude||[];
+const limit=window.SiteRelated.limit;
+function update(focus){
+noteChange();
+drawForm();
+root.querySelector('[data-rt="'+focus+'"]')?.focus({preventScroll:true});
+}
+function set(key,value,focus){
+if(value&&(!Array.isArray(value)||value.length))row[key]=value;
+else delete row[key];
+update(focus);
+}
+function block(title,hint){
+const d=el('div',undefined,'related-block');
+d.append(el('h3',title));
+if(hint)d.append(el('p',hint,'hint'));
+box.append(d);
+return d;
+}
+function action(text,run,tag){
+const b=button(text,run,'mini');
+if(tag)b.dataset.rt=tag;
+return b;
+}
+function select(root,caption,options,tag,run){
+const picker=optionSelect([['',caption],...options],'');
+picker.dataset.rt=tag;
+picker.setAttribute('aria-label',caption);
+picker.onchange=()=>{if(picker.value)run(picker.value);};
+root.append(picker);
+return picker;
+}
+const mode=optionSelect([['auto','Подбирать автоматически'],['off','Скрыть блок и связанную ссылку']],row.relatedHidden?'off':'auto');
+mode.dataset.rt='mode';
+mode.onchange=()=>set('relatedHidden',mode.value==='off','mode');
+fieldLabel(box,'Показ на странице',mode);
+if(row.relatedHidden){
+box.append(el('p','Настройки сохранены. Эту работу по-прежнему можно рекомендовать в других карточках.','hint'));
+return;
+}
+const result=window.SiteRelated.select(row,catalog);
+const preview=block('Что увидит посетитель','До трёх работ из этого раздела. Закреплённые идут первыми, затем учитываются основная тема, общие темы и дата.');
+preview.dataset.rt='result';
+if(!result.matches.length)preview.append(el('p','Подходящих работ нет. Блок не появится.','hint'));
+result.matches.forEach((work,i)=>{
+const id=work.id, fixed=pins.includes(id);
+const line=el('div',undefined,'related-line');
+line.append(el('strong',(i+1)+'. '+label(id)),el('small',fixed?'Закреплено':'Автоматически'));
+if(fixed){
+arrows(line,pins,pins.indexOf(id),()=>drawForm());
+line.append(action('Открепить',()=>set('relatedPins',pins.filter(x=>x!==id),'pin')));
+}else line.append(action('Закрепить',()=>set('relatedPins',pins.concat(id),'pin')));
+line.append(action('Исключить',()=>{
+if(fixed)row.relatedPins=pins.filter(x=>x!==id);
+set('relatedExclude',excluded.concat(id),'exclude');
+}));
+preview.append(line);
+});
+if(pins.length<limit){
+const choices=same.filter(w=>!pins.includes(w.id)&&!excluded.includes(w.id));
+if(choices.length)select(preview,'Закрепить работу из раздела',choices.map(w=>[w.id,label(w.id)]),'pin',id=>set('relatedPins',pins.concat(id),'pin'));
+}
+const topics=block('Темы этой работы','Первая тема основная. Используйте одинаковые названия в похожих работах. Темы видны только в редакторе.');
+tags.forEach((tag,i)=>{
+const line=el('div',undefined,'related-line');
+line.append(el('span',tag));
+if(!i)line.append(el('small','Основная'));
+arrows(line,tags,i,()=>drawForm());
+line.append(action('Убрать',()=>set('relatedTags',tags.filter((_,j)=>i!==j),'tag')));
+topics.append(line);
+});
+const names=new Set(tags.map(t=>t.toLowerCase()));
+const available=[...new Set(same.flatMap(w=>w.relatedTags||[]))].filter(t=>!names.has(t.toLowerCase())).sort((a,b)=>a.localeCompare(b,'ru'));
+if(available.length)select(topics,'Добавить существующую тему',available.map(t=>[t,t]),'topics',t=>set('relatedTags',tags.concat(t),'topics'));
+const line=el('div',undefined,'related-line'),input=el('input');
+input.placeholder='Новая тема';input.setAttribute('aria-label','Новая тема');input.dataset.rt='tag';
+const add=action('Добавить',()=>{
+const t=input.value.trim();
+if(!t||names.has(t.toLowerCase())){
+input.setCustomValidity(!t?'Введите название темы.':'Такая тема уже есть.');input.reportValidity();return;
+}
+set('relatedTags',tags.concat(t),'tag');
+});
+input.oninput=()=>input.setCustomValidity('');
+input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();add.click();}};
+line.append(input,add);topics.append(line);
+const except=block('Исключения','Эти работы не появятся в подборке этой карточки.');
+excluded.forEach(id=>{
+const line=el('div',undefined,'related-line');
+line.append(el('span',label(id)),action('Вернуть',()=>set('relatedExclude',excluded.filter(x=>x!==id),'exclude')));
+except.append(line);
+});
+pins.filter(id=>!same.some(w=>w.id===id)||excluded.includes(id)).forEach(id=>{
+const line=el('div',undefined,'related-line');
+line.append(el('span','Недоступное закрепление · '+label(id)),action('Убрать',()=>set('relatedPins',pins.filter(x=>x!==id),'pin')));
+except.append(line);
+});
+const choices=same.filter(w=>!excluded.includes(w.id)&&!pins.includes(w.id));
+if(choices.length)select(except,'Исключить работу из раздела',choices.map(w=>[w.id,label(w.id)]),'exclude',id=>set('relatedExclude',excluded.concat(id),'exclude'));
+const linked=block('Ссылка на другой раздел','Показывается отдельно и только на этой странице. Без подписи используется название работы.');
+const options=others.filter(w=>w.category!==row.category&&!excluded.includes(w.id)).map(w=>{
+const category=model.config.portfolio.categories.find(c=>c.id===w.category);
+return [w.id,(F.title(category?.name,lang)||w.category)+' · '+label(w.id)];
+});
+const current=row.relatedLink?.id;
+if(current&&!result.link)options.unshift([current,'Недоступно · '+label(current)]);
+const picker=optionSelect([['','Без ссылки'],...options],current||'');
+picker.dataset.rt='cross';
+picker.onchange=()=>set('relatedLink',picker.value?{id:picker.value,ru:'',en:''}:null,'cross');
+fieldLabel(linked,'Работа из другого раздела',picker);
+if(current){
+const caption=el('input');caption.value=row.relatedLink[lang]||'';caption.placeholder=label(current);
+caption.dataset.rt='caption';
+caption.oninput=()=>{row.relatedLink[lang]=caption.value;noteChange();};
+fieldLabel(linked,'Подпись ссылки · '+lang.toUpperCase(),caption);
+}
+}
 function workReview(root,row,path,expanded){
 const header=el('div',undefined,'section-head review-heading');
 header.append(el('h3','Отзыв клиента'),button('Все отзывы',()=>openGroup(F.groups.find(g=>g.key==='reviews')),'mini'));
@@ -1066,11 +1190,11 @@ const main=group.first||keys.filter(k=>!skip.includes(k)).slice(0,8);
 const modular=['services','portfolio','articles'].includes(group.key);
 const prices=group.key==='services'?keys.filter(k=>/price|^calc$|^tariff/i.test(k)):[];
 const mainKeys=main.filter(k=>keys.includes(k)&&!prices.includes(k)&&(!modular||!['id','section','category'].includes(k)));
-const extra=keys.filter(k=>!(group.key==='portfolio'&&k==='review')&&!skip.includes(k)&&!mainKeys.includes(k)&&!prices.includes(k)&&!['modules','previewPhoto','galleryOrder','galleryOrderEn','galleryEdits','coverCaption','workIds'].includes(k));
+const extra=keys.filter(k=>!(group.key==='portfolio'&&k==='review')&&!skip.includes(k)&&!mainKeys.includes(k)&&!prices.includes(k)&&!['modules','previewPhoto','galleryOrder','galleryOrderEn','galleryEdits','coverCaption','workIds','relatedTags','relatedHidden','relatedLink','relatedExclude','relatedPins'].includes(k));
 const sections=[['main','Основное']];
 if(prices.length)sections.push(['prices','Цены']);
 if(group.key==='services')sections.push(['works','Примеры работ']);
-if(group.key==='portfolio')sections.push(['review','Отзыв']);
+if(group.key==='portfolio')sections.push(['related','Похожие работы'],['review','Отзыв']);
 if(modular)sections.push(['blocks','Блоки страницы']);
 if(['portfolio','articles'].includes(group.key))sections.push(['photos','Фото']);
 if(extra.length||group.create)sections.push(['settings','Параметры']);
@@ -1083,6 +1207,7 @@ if(part==='main'||part==='prices'||part==='settings'){
 const fields=part==='main'?mainKeys:part==='prices'?prices:extra;
 fields.forEach(k=>field(root,path.concat(k),human(k),expanded));
 }
+if(part==='related')relatedWorks(root,row);
 if(part==='review')workReview(root,row,path,expanded);
 if(part==='works')serviceWorks(root,row);
 if(part==='blocks')moduleEditor(root,row,path,expanded);

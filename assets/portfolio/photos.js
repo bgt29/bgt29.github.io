@@ -346,6 +346,17 @@ window.SITE_PHOTOS = {
 {"src":"/assets/portfolio/sport-drive/3.webp","w":1440,"h":900,"thumb":"/assets/portfolio/sport-drive/3-s.webp","tw":640,"th":400,"jpg":"/assets/portfolio/sport-drive/3.jpg"},
 {"src":"/assets/portfolio/sport-drive/4.webp","w":1600,"h":1000,"thumb":"/assets/portfolio/sport-drive/4-s.webp","tw":640,"th":400,"jpg":"/assets/portfolio/sport-drive/4.jpg"}
 ],
+"studio-portraits": [
+{"src":"/assets/portfolio/studio-portraits/01.webp","w":1020,"h":1600,"thumb":"/assets/portfolio/studio-portraits/01-s.webp","tw":408,"th":640,"jpg":"/assets/portfolio/studio-portraits/01.jpg"},
+{"src":"/assets/portfolio/studio-portraits/02.webp","w":1067,"h":1600,"thumb":"/assets/portfolio/studio-portraits/02-s.webp","tw":427,"th":640,"jpg":"/assets/portfolio/studio-portraits/02.jpg"},
+{"src":"/assets/portfolio/studio-portraits/03.webp","w":1067,"h":1600,"thumb":"/assets/portfolio/studio-portraits/03-s.webp","tw":427,"th":640,"jpg":"/assets/portfolio/studio-portraits/03.jpg"},
+{"src":"/assets/portfolio/studio-portraits/04.webp","w":1067,"h":1600,"thumb":"/assets/portfolio/studio-portraits/04-s.webp","tw":427,"th":640,"jpg":"/assets/portfolio/studio-portraits/04.jpg"},
+{"src":"/assets/portfolio/studio-portraits/05.webp","w":1067,"h":1600,"thumb":"/assets/portfolio/studio-portraits/05-s.webp","tw":427,"th":640,"jpg":"/assets/portfolio/studio-portraits/05.jpg"},
+{"src":"/assets/portfolio/studio-portraits/06.webp","w":1067,"h":1600,"thumb":"/assets/portfolio/studio-portraits/06-s.webp","tw":427,"th":640,"jpg":"/assets/portfolio/studio-portraits/06.jpg"},
+{"src":"/assets/portfolio/studio-portraits/07.webp","w":1067,"h":1600,"thumb":"/assets/portfolio/studio-portraits/07-s.webp","tw":427,"th":640,"jpg":"/assets/portfolio/studio-portraits/07.jpg"},
+{"src":"/assets/portfolio/studio-portraits/08.webp","w":1067,"h":1600,"thumb":"/assets/portfolio/studio-portraits/08-s.webp","tw":427,"th":640,"jpg":"/assets/portfolio/studio-portraits/08.jpg"},
+{"src":"/assets/portfolio/studio-portraits/09.webp","w":1067,"h":1600,"thumb":"/assets/portfolio/studio-portraits/09-s.webp","tw":427,"th":640,"jpg":"/assets/portfolio/studio-portraits/09.jpg"}
+],
 "vulgar": [
 {"src":"/assets/portfolio/vulgar/01-dscf3480.webp","w":1600,"h":1067,"thumb":"/assets/portfolio/vulgar/01-dscf3480-s.webp","tw":640,"th":427,"jpg":"/assets/portfolio/vulgar/01-dscf3480.jpg"},
 {"src":"/assets/portfolio/vulgar/02-dscf3451.webp","w":1600,"h":1067,"thumb":"/assets/portfolio/vulgar/02-dscf3451-s.webp","tw":640,"th":427,"jpg":"/assets/portfolio/vulgar/02-dscf3451.jpg"},

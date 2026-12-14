@@ -143,24 +143,6 @@ if (da !== db) return da < db ? 1 : -1;
 return a.i - b.i;
 })
 .map(function (x) { return x.w; });
-function similar(work, list) {
-function terms(item) {
-var title = item.title.ru || item.title;
-return new Set(String(title).toLowerCase().match(/[a-zа-яё0-9]{3,}/g) || []);
-}
-function parts(item) {
-return (item.specs || []).filter(function (s) { return s && s.part && s.name; })
-.map(function (s) { return s.part + ':' + (s.name.ru || s.name); });
-}
-var words = terms(work), specs = new Set(parts(work));
-return list.map(function (item) {
-var score = work.relatedService && work.relatedService === item.relatedService ? 5 : 0;
-terms(item).forEach(function (word) { if (words.has(word)) score++; });
-parts(item).forEach(function (part) { if (specs.has(part)) score += 2; });
-return { item: item, score: score };
-}).sort(function (a, b) { return b.score - a.score; })
-.slice(0, 3).map(function (match) { return match.item; });
-}
 function inCat(id) { return items.filter(function (w) { return w.category === id; }); }
 function photosOf(w) { return window.SITE_GALLERY(w, LANG, PHOTOS); }
 function candidates(photo) {
@@ -530,7 +512,11 @@ var project = url
 '" href="' + esc(external ? url : PRE + url) + '"' + (external ? ' target="_blank" rel="noopener"' : '') + '>' +
 esc(T(w.cta) || ctaFor(url, w.category)) + U.icon(paired && external ? 'out' : 'arrow', 16) + '</a>'
 : '';
-var others = inCat(w.category).filter(function (x) { return x.id !== w.id; });
+var selection = window.SiteRelated.select(w, items);
+var matches = selection.matches;
+var linked = selection.link;
+var crossLink = linked ? '<a class="svc-links__item" href="' + esc(urlWork(linked)) + '">' +
+esc(w.relatedLink[LANG] || T(linked.title)) + U.icon('arrow', 15) + '</a>' : '';
 var media = ph.length
 ? '<div class="gallery fade" style="--r-phone:' + ratio.toFixed(4) + ';--r-wide:' + ratioWide.toFixed(4) + '">' +
 '<div class="gallery__track" tabindex="0">' +
@@ -581,10 +567,11 @@ specsBlock(specs) +
 (paired ? '<div class="work-page__actions">' + order + project + serviceLink + '</div>' : '') +
 pageModules(w) + reviewBlock(w.review) +
 (paired ? '' : project + serviceLink) +
+crossLink +
 (catMore[w.category] || []).map(moreBanner).join('') +
 '</article>' +
-(others.length
-? shelf('more', similar(w, others), UI.more, urlCat(w.category), others.length + 1, w.category)
+(matches.length
+? shelf('more', matches, UI.more, urlCat(w.category), inCat(w.category).length, w.category)
 : '');
 }
 if (U.page === 'service' && U.svc) {
