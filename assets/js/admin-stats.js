@@ -112,6 +112,29 @@ node($('note'),'button','Повторить').onclick=open;
 }
 }
 }
+const pageKey=path=>path.replace(/\/$/,'');
+const firstContactDay=Date.parse('2026-12-14T00:00:00+03:00')/3600000;
+async function loadPaths(target,period,get,signal){
+const seen=new Set();
+while(target.more&&seen.size<=400){
+const page=await get('hits',period,[...seen]);
+signal.throwIfAborted();
+if(!page||!Array.isArray(page.hits))return;
+const size=seen.size;
+for(const row of page.hits){
+if(!Number.isSafeInteger(row?.path_id)||typeof row.path!=='string')return;
+if(!Number.isSafeInteger(row.count)||row.count<0){
+target.rows.push({...row,count:null});
+return;
+}
+if(seen.has(row.path_id))continue;
+seen.add(row.path_id);
+target.rows.push(row);
+}
+target.more=!!page.more;
+if(seen.size===size)break;
+}
+}
 async function refresh(input='') {
 dismiss();
 const signal=begin(), range=dates(), length=days;
@@ -132,13 +155,15 @@ if (total.saved) saved=true;
 session=total.saved?'':input;
 }
 const warn=remember&&!total.saved?'Windows не сохранила ключ. Он действует только в этой вкладке. ':'';
-const data={range,prev,total,length,rows:[],more:true,loading:true};
+const data={range,prev,total,length,rows:[],more:true,previous:{rows:[],more:true},loading:true};
+if(range.start<firstContactDay)data.coverage={rows:[],more:true};
 report=data;
 setup(false);
 $('note').textContent=warn+'Загружаю детализацию…';
 summary(data);
 plot(data);
 $('table').replaceChildren();
+$('themes').replaceChildren();
 $('groups').replaceChildren();
 let failed='';
 const get=async (name,period,exclude)=>{
@@ -154,22 +179,19 @@ data.before=await get('total',prev);
 signal.throwIfAborted();
 summary(data);
 plot(data);
-const seen=new Set();
-while (data.more&&seen.size<=400) {
-const page=await get('hits',range,[...seen]);
+await loadPaths(data,range,get,signal);
 signal.throwIfAborted();
-if (!page) break;
-const size=seen.size;
-for (const row of page.hits||[]) {
-if (!Number.isSafeInteger(row?.path_id)||seen.has(row.path_id)||typeof row.path!=='string') continue;
-seen.add(row.path_id);
-data.rows.push(row);
-}
-data.more=!!page.more;
-if (seen.size===size) break;
+data.rows.sort((a,b)=>b.count-a.count);
+summary(data);
+themeReport();
+table();
+await loadPaths(data.previous,prev,get,signal);
+signal.throwIfAborted();
+if(data.coverage && range.end>=firstContactDay){
+await loadPaths(data.coverage,{start:firstContactDay,end:range.end},get,signal);
+signal.throwIfAborted();
 }
 data.loading=false;
-data.rows.sort((a,b)=>(b.count??-1)-(a.count??-1));
 summary(data);
 table();
 for (const name of Object.keys(groups)) {
@@ -182,6 +204,8 @@ $('note').textContent=warn+(failed?'Часть отчёта недоступна
 if (signal.aborted) return;
 if (report?.loading&&report.range===range) {
 report.loading=false;
+report.rows.sort((a,b)=>b.count-a.count);
+themeReport();
 summary(report);
 table();
 }
@@ -392,29 +416,88 @@ new ResizeObserver(()=>{
 const w=$('plot').clientWidth;
 if (w&&w!==width&&report) {width=w;plot(report);}
 }).observe($('plot'));
+const percent=value=>value.toLocaleString('ru-RU',{style:'percent',maximumFractionDigits:1});
+function themeReport(){
+const root=$('themes');
+root.replaceChildren();
+node(root,'h2','Тема устройства');
+const chosen=report.rows.filter(r=>r.event&&['theme-dark','theme-light'].includes(r.path));
+if(report.more||!chosen.length){
+node(root,'p',report.more?'Для расчёта нужен полный список событий.':'За этот период данных о теме нет.');
+return;
+}
+const count=name=>chosen.find(r=>r.path===name)?.count??0;
+const dark=count('theme-dark'),light=count('theme-light'),total=dark+light;
+if(!total){node(root,'p','За этот период данных о теме нет.');return;}
+const track=node(root,'div',null,'an-split');
+track.setAttribute('aria-hidden','true');
+const labels=node(root,'div',null,'an-theme-values');
+for(const [name,n] of [['Светлая',light],['Тёмная',dark]]){
+const segment=node(track,'span');
+segment.style.flexGrow=String(n);
+const item=node(labels,'div');
+node(item,'span',name+' · '+number(n));
+node(item,'strong',percent(n/total));
+}
+node(root,'p','Доли рассчитаны по событиям системной темы. Выбор оформления на сайте сюда не входит.');
+}
 function table() {
 const box=$('table');
 box.replaceChildren();
 document.querySelectorAll('[data-kind]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.kind===kind));
 if (!report) return;
 const search=$('find').value.trim().toLowerCase();
-const rows=report.rows.filter(filters[kind]).filter(r=>(r.path+' '+r.title).toLowerCase().includes(search));
+const works=kind==='portfolio', services=kind==='services';
+const current=report.rows.filter(filters[kind]);
+const prior=new Map(report.previous.rows.filter(filters.portfolio).map(r=>[pageKey(r.path),r]));
+const paths=new Set(current.map(r=>pageKey(r.path)));
+if(works&&!report.more){
+for(const r of prior.values())if(!paths.has(pageKey(r.path)))current.push({...r,count:0});
+}
+const rows=current.filter(r=>(r.path+' '+r.title).toLowerCase().includes(search));
 if (report.more) node(box,'p','Список неполный. Получено строк с учётом событий · '+report.rows.length);
-if (kind==='events'||kind==='services') node(box,'p','«Связь» показывает, сколько посетителей нажали кнопку связи на странице услуги. Заявки здесь не учитываются.');
+if(services){
+node(box,'p','Конверсия показывает, какая доля посетителей услуги нажала кнопку связи. Это не число заявок.');
+if(report.coverage)node(box,'p','Клики отслеживаются с вечера 13.12.2026. Конверсия рассчитана с 14.12.2026 по конец выбранного периода.'+
+(report.coverage.more?' '+(report.loading?'Подсчитываю посещения…':'Данных для расчёта недостаточно.') : ''));
+}
+if(kind==='events')node(box,'p','Посетители, нажавшие кнопку связи на странице услуги.');
+if(works)node(box,'p','Сравнение с периодом '+label(report.prev)+' до того же часа по Москве.'+
+(report.previous.more?' Данные прошлого периода неполные.':''));
 if (!rows.length) {node(box,'p',search?'Ничего не найдено.':'Нет данных за этот период.');return;}
-const contacts=new Map(report.rows.filter(filters.events).map(r=>[r.path.slice(8),r.count]));
+const clicksByPage=data=>new Map(data.rows.filter(filters.events).map(r=>[pageKey(r.path.slice(8)),r.count]));
+const contacts=clicksByPage(report);
+const coverage=report.coverage||report, coveredClicks=clicksByPage(coverage);
+const coveredViews=new Map(coverage.rows.filter(filters.services).map(r=>[pageKey(r.path),r.count]));
 const t=node(box,'table'),head=node(node(t,'thead'),'tr'),body=node(t,'tbody');
-node(head,'th','Страница');
-node(head,'th',kind==='events'?'Связь':'Посетители');
-if (kind==='services') node(head,'th','Связь');
+t.className='breakdown-'+kind;
+const columns=['Страница',kind==='events'?'Связь':'Посетители'];
+if(services)columns.push('Связь','Конверсия');
+if(works)columns.push('Было','Динамика');
+for(const name of columns)node(head,'th',name).scope='col';
 for (const r of rows.slice(0,limit)) {
 const row=node(body,'tr'),cell=node(row,'td');
 const path=kind==='events'?r.path.slice(8):r.path;
-const title=kind==='events'?report.rows.find(s=>!s.event&&s.path===path)?.title:r.title;
+const title=kind==='events'?report.rows.find(s=>!s.event&&pageKey(s.path)===pageKey(path))?.title:r.title;
 node(cell,'strong',title||path);
 if (title) node(cell,'small',path);
-node(row,'td',number(r.count));
-if (kind==='services') node(row,'td',number(contacts.get(path)));
+const value=(n,txt,cls)=>{const td=node(row,'td',txt,cls);td.dataset.label=columns[n];};
+value(1,number(r.count));
+if(services){
+const id=pageKey(path),visits=coveredViews.get(id),clicks=coveredClicks.get(id)??0;
+value(2,number(contacts.get(id)??(report.more?null:0)));
+const valid=!coverage.more&&visits>0&&clicks<=visits;
+value(3,valid?percent(clicks/visits):'Нет данных','an-ratio');
+if(valid&&report.coverage)node(row.lastChild,'small',number(clicks)+' из '+number(visits));
+}
+if(works){
+const past=prior.get(pageKey(path))?.count??(report.previous.more?null:0);
+value(2,number(past));
+const delta=r.count-past;
+const change=past==null||r.count==null?'Нет данных':!delta?'0 %':!past?'+'+number(r.count):
+(delta>0?'+':'−')+percent(Math.abs(delta)/past);
+value(3,change,past==null||r.count==null||!delta?'':delta>0?'an-up':'an-down');
+}
 }
 if (rows.length>limit) node(box,'button','Показать ещё · '+(rows.length-limit)).onclick=()=>{limit+=20;table();};
 }
@@ -470,7 +553,7 @@ session='';saved=false;report=null;
 $('remember').disabled=false;
 $('note').textContent='Счётчик отключён.';
 $('connect').disabled=false;
-for(const id of ['table','plot','summary','groups']) $(id).replaceChildren();
+for(const id of ['table','plot','summary','groups','themes']) $(id).replaceChildren();
 setup(true);
 } catch {if (!signal.aborted) {
 $('connect').disabled=$('cancel').disabled=$('forget').disabled=false;

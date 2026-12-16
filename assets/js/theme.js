@@ -67,18 +67,45 @@ function rgba(hex, a) {
 var c = hexToRgb(hex);
 return c ? 'rgba(' + c[0] + ', ' + c[1] + ', ' + c[2] + ', ' + a + ')' : 'transparent';
 }
-function buttonGradient(first, second) {
-var colors = [hexToRgb(first), hexToRgb(second)];
-if (!colors[0] || !colors[1]) return ['#3864a0', '#4374af'];
-function scaled(rgb, scale) {
-return rgb.map(function (v) { return Math.round(v * scale); });
-}
 function luminance(rgb) {
 var linear = rgb.map(function (v) {
 var c = v / 255;
 return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
 });
 return linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722;
+}
+function toneRgb(color) {
+var c = tone(color), h = c[0] / 30, l = c[2] / 100;
+var a = c[1] / 100 * Math.min(l, 1 - l);
+return [0, 8, 4].map(function (n) {
+var k = (n + h) % 12;
+return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))));
+});
+}
+function readable(rgb, background, dark) {
+function enough(c) {
+var ratio = (luminance(c) + .05) / (background + .05);
+return dark ? ratio >= 4.6 : ratio <= 1 / 4.6;
+}
+function mix(k) {
+return rgb.map(function (v) { return Math.round(v + ((dark ? 255 : 0) - v) * k); });
+}
+if (!enough(rgb)) {
+var lo = 0, hi = 1;
+for (var i = 0; i < 9; i++) {
+var mid = (lo + hi) / 2;
+if (enough(mix(mid))) hi = mid;
+else lo = mid;
+}
+rgb = mix(hi);
+}
+return 'rgb(' + rgb.join(', ') + ')';
+}
+function buttonGradient(first, second) {
+var colors = [hexToRgb(first), hexToRgb(second)];
+if (!colors[0] || !colors[1]) return ['#3864a0', '#4374af'];
+function scaled(rgb, scale) {
+return rgb.map(function (v) { return Math.round(v * scale); });
 }
 var limit = 1.05 / 4.6 - 0.05;
 var scale = 1;
@@ -181,7 +208,9 @@ s.setProperty('--card', hsl(tone(lv.card)));
 s.setProperty('--card-hover', hsl(tone(lv.card), dark ? 4 : 1));
 s.setProperty('--text', hsl(tone(lv.text)));
 s.setProperty('--text-dim', hsl(tone(lv.dim)));
-s.setProperty('--text-faint', hsl(tone(lv.faint)));
+var contrastBase = luminance(toneRgb(dark ? lv.card : lv.bg));
+s.setProperty('--text-faint', readable(toneRgb(lv.faint), contrastBase, dark));
+s.setProperty('--accent-text', readable(rgb || toneRgb(lv.dim), contrastBase, dark));
 var t = tone([BASE_HUE + 8, 100, 0])[0], sc = Math.round(34 * calm);
 var ink = function (l, a) { return 'hsla(' + t + ', ' + sc + '%, ' + l + '%, ' + a + ')'; };
 s.setProperty('--stroke', dark ? 'hsla(' + t + ', ' + Math.round(100 * calm) + '%, 89%, .10)' : ink(36, .14));

@@ -239,9 +239,10 @@ esc(T(C.contacts.title)) + '</a>' : '') +
 : ''));
 fill('about', aboutFacts(h));
 }
-function aboutFacts(h) {
+function aboutFacts(h, profile) {
 var items = [];
-if (T(h.city)) items.push(['pin', T(h.city), C.contacts ? pathFor(LANG, 'contacts') : '']);
+var city = T(h.city) || (profile ? T(C.contacts.city) : '');
+if (city) items.push(['pin', city]);
 var m = String(h.born || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
 if (m) {
 var y = +m[1], mo = +m[2], d = +m[3], now = new Date();
@@ -255,8 +256,7 @@ if (T(h.education)) items.push(['cap', T(h.education)]);
 if (T(h.work)) items.push(['work', T(h.work)]);
 return items.map(function (it) {
 var text = icon(it[0], 15) + '<span>' + esc(typo(it[1])) + '</span>';
-return it[2] ? '<a class="about__item about__item--link" href="' + it[2] + '">' + text + '</a>'
-: '<span class="about__item">' + text + '</span>';
+return '<span class="about__item">' + text + '</span>';
 }).join('');
 }
 var QR_ICON = '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" ' +
@@ -1093,6 +1093,7 @@ if (window.SITE_UTIL) window.SITE_UTIL.page = page;
 renderHero();
 var works = document.querySelector('[data-section="works"]');
 if (works) {
+if (works._favorites) { works._favorites(); works._favorites = null; }
 works.innerHTML = '';
 works.hidden = true;
 }
@@ -1405,7 +1406,7 @@ initTap();
 initNoDrag();
 initQr();
 window.SITE_UTIL = { esc: esc, typo: typo, asset: asset, icon: icon, brand: BRAND, askUrl: askUrl, cta: ctaPair,
-articles: artItems, artCard: artCard,
+articles: artItems, artCard: artCard, aboutFacts: aboutFacts,
 page: PAGE, cat: CAT, work: WORK, svcId: SVC, art: ART,
 svc: { priceText: priceText, usdBadge: usdBadge, updateUsdPrices: updateUsdPrices, rows: svcRows, notes: svcNotes, order: svcOrder, seller: svcSeller, card: svcCard,
 path: svcPath, keep: keepNum, price: svcPrice, shortRates: shortRates, review: reviewCard, deal: UI.deal } };

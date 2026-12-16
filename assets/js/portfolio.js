@@ -213,7 +213,7 @@ var lazy = eagerLeft > 0 ? (eagerLeft--, '') : ' loading="lazy"';
 var title = T(w.title), text = String(T(w.text) || '').replace(/\n+/g, ' ');
 var year = when(w.date);
 var sizes = withText ? '(max-width: 520px) 100vw, 260px' : shelfCoverSizes;
-return '<a class="work fade" href="' + urlWork(w) + '">' +
+return '<a class="work fade" data-work-id="' + esc(w.id) + '" href="' + urlWork(w) + '">' +
 '<span class="work__cover">' +
 (cover
 ? '<img src="' + esc(cover.thumb) + '"' + candidates(cover) + ' sizes="' + sizes + '" alt="' + esc(title) + '"' +
@@ -616,10 +616,12 @@ var hero =
 priceBadge +
 (priceIncludes ? '<p class="svc-price-includes">' + esc(priceIncludes) + '</p>' : '') +
 '<div class="svc-hero__lead">' + summary + '</div>' +
+'<div class="svc-hero__actions">' +
 U.cta(sp.id, null, topEstimate ? 'svc-estimate__go' : '') +
 (list.length
-? '<div class="svc-links svc-hero__related"><a class="svc-links__item" href="#shelf-svc">' +
-esc(LANG === 'en' ? 'View projects' : 'Посмотреть работы') + U.icon('arrow', 15) + '</a></div>' : '') +
+? '<a class="svc-hero__jump" href="#shelf-svc">' +
+esc(LANG === 'en' ? 'View projects' : 'Посмотреть работы') + U.icon('arrow', 17) + '</a>' : '') +
+'</div>' +
 (relatedPages.length ? '<div class="svc-links svc-hero__related">' + relatedPages.map(function (relatedPage) {
 return '<a class="svc-links__item" href="' + S2.path(relatedPage.id) + '">' +
 esc(T(relatedPage.title)) + U.icon('arrow', 15) + '</a>';
@@ -640,14 +642,14 @@ calc = (topEstimate ? '' : calcTitle) +
 (topEstimate ? calcTitle : '') +
 '<div class="svc-calc__in">' +
 '<label class="svc-calc__label" for="calc-sum">' + lab + '</label>' +
-'<span class="svc-calc__field"><input id="calc-sum" class="svc-calc__sum" type="text" inputmode="numeric" autocomplete="off" size="1"' +
+'<span class="svc-calc__field"><input id="calc-sum" class="svc-calc__sum" disabled aria-describedby="calc-note" type="text" inputmode="numeric" autocomplete="off" size="1"' +
 ' value="' + esc(String(K.value || K.threshold)) + '"><span class="svc-calc__cur">₽</span></span>' +
-'<input class="svc-calc__range" type="range" aria-label="' + lab + '" min="0" max="1000" step="1" value="500">' +
+'<input class="svc-calc__range" disabled type="range" aria-label="' + lab + '" min="0" max="1000" step="1" value="500">' +
 '</div>' +
 '<div class="svc-calc__out" aria-live="polite">' +
 '<span class="svc-calc__label">' + esc(T(K.result)) + '</span>' +
 '<span class="svc-calc__price"></span>' +
-'<span class="svc-calc__note"></span>' +
+'<span id="calc-note" class="svc-calc__note"></span>' +
 (topEstimate ? '' : U.cta(sp.id, T(K.button), 'svc-calc__go', T(K.buttonVk))) +
 '</div>' +
 (T(K.hint) ? '<p class="svc-calc__hint">' + esc(typo(T(K.hint))) + '</p>' : '') +
@@ -764,16 +766,59 @@ var contactTitle = T(contact.title);
 var contactPlace = [T(contact.city), T(contact.region), T(contact.country)].filter(Boolean).join(', ');
 var serviceConfig = C.services || {};
 var mail = (C.links || []).find(function (link) { return link && /^mailto:/i.test(T(link.url)); });
+var profile = C.hero || {}, bio = T(contact.bio);
+var avatar = U.asset(profile.avatar);
+var nick = T(profile.nick), nickStory = T(contact.nickStory);
+var contactLabel = LANG === 'en' ? 'Contact' : 'Контакты';
+var freeTime = T(contact.freeTime);
+var story = [['laptop', contact.pcStory], ['code', contact.codeStory], ['camera', contact.photoStory]]
+.map(function (row) {
+var text = T(row[1]);
+return text ? '<p>' + U.icon(row[0], 20) + '<span>' + esc(typo(text)) + '</span></p>' : '';
+}).join('');
+var profileLinks = [
+[P.enabled !== false && items.length, urlPortfolio(), portfolioName],
+[articles().length, PRE + '/articles/', T((C.articles || {}).title) || ART_UI.title],
+[C.reviews && C.reviews.enabled !== false && (C.reviews.items || []).length, PRE + '/reviews/', UI.reviews]
+].filter(function (link) { return link[0]; }).map(function (link) {
+return '<a href="' + link[1] + '">' + esc(link[2]) + U.icon('arrow', 14) + '</a>';
+}).join('');
 box.innerHTML = crumbs([], contactTitle) +
-'<header class="svc-hero svc-hero--compact fade">' +
-'<span class="svc-hero__ic">' + U.icon('pin', 28) + '</span>' +
-'<h1 class="svc-hero__title">' + esc(contactTitle) + '</h1>' +
-'<div class="svc-hero__lead"><p>' + esc(contactPlace) + '</p>' +
-'<p>' + esc(typo(T(serviceConfig.order))) + '</p></div>' +
+'<header class="svc-hero contact-profile fade">' +
+(avatar ? '<img class="contact-profile__photo" src="' + esc(avatar) + '" alt="" width="180" height="180">' : '') +
+'<div class="contact-profile__info">' +
+'<div class="contact-profile__head"><h1>' + esc(T(profile.name) || contactTitle) + '</h1>' +
+(nick ? '<span class="nick contact-profile__nick">' + esc(nick) + '</span>' : '') + '</div>' +
+'<div class="about">' + U.aboutFacts(profile, true) + '</div>' +
+(bio ? '<p class="contact-profile__bio">' + esc(typo(bio)) + '</p>' : '') +
+'<div class="contact-profile__links"><a href="#contacts">' + esc(contactLabel) +
+U.icon('arrow', 15) + '</a>' + profileLinks + '</div>' +
+'</div>' +
+'</header>' +
+(story || nickStory || freeTime ? '<div class="contact-stories">' +
+(story ? '<section class="contact-story fade"><h2>' + (LANG === 'en' ? 'My story' : 'Моя история') +
+'</h2>' + story + '</section>' : '') +
+(nickStory || freeTime ? '<div class="contact-aside fade">' +
+(nickStory ? '<section class="contact-nickname">' +
+'<button class="contact-baguette" type="button" aria-label="' + (LANG === 'en' ? 'Baguette' : 'Багет') + '"></button>' +
+'<h2>' + (LANG === 'en' ? 'Why ' : 'Почему ') + esc(nick || (LANG === 'en' ? 'this nickname' : 'такой ник')) + '?</h2>' +
+'<p>' + esc(typo(nickStory)) + '</p></section>' : '') +
+(freeTime ? '<section class="contact-leisure"><h2>' + (LANG === 'en' ? 'Future plans' : 'Планы на будущее') +
+'</h2><p>' + esc(typo(freeTime)) + '</p></section>' : '') +
+'</div>' : '') +
+'</div>' : '') +
+'<section id="contacts" class="svc-hero contact-hero fade" tabindex="-1">' +
+'<div class="contact-hero__details">' +
+'<h2>' + esc(contactLabel) + '</h2>' +
+'<div class="contact-hero__place">' + U.icon('pin', 17) + '<span>' + esc(contactPlace) + '</span></div>' +
+'<p>' + esc(typo(T(serviceConfig.order))) + '</p>' +
+'</div>' +
+'<div class="contact-hero__actions">' +
 U.cta(serviceConfig.ask) +
 (mail ? '<div class="svc-links contact-links"><a class="contact-text-link" data-contact-channel="email" href="' + esc(T(mail.url)) + '">' +
 U.icon('email', 16) + '<span>' + esc(T(mail.handle) || T(mail.label)) + '</span></a></div>' : '') +
-'</header>' +
+'</div>' +
+'</section>' +
 '<div class="svc-feats contact-areas">' + contact.areas.map(function (area) {
 return '<section class="svc-feat fade"><span class="svc-feat__ic">' + U.icon(area.icon, 22) + '</span>' +
 '<h2 class="svc-feat__title">' + esc(T(area.title)) + '</h2>' +
@@ -902,7 +947,130 @@ esc(src.length > 1 ? ART_UI.post + ' ' + (i + 1) : ART_UI.post) + '</a>';
 '</div>';
 }
 }
+function initFavorites() {
+if (new URLSearchParams(location.search).has('prerender')) return;
+var preview = self !== top;
+var en = LANG === 'en', name = en ? 'Favorites' : 'Избранное';
+var icon = '<svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 21 3.8 13C-2 7.1 5.5-.8 12 5.8 18.5-.8 26 7.1 20.2 13Z"/></svg>';
+var prefix = 'kb-favorite:', saved = new Map(), index = new Map(items.map(function (w) { return [w.id,w]; }));
+var panel = document.createElement('dialog');
+panel.className = 'fav-panel';
+panel.setAttribute('aria-labelledby','fav-title');
+panel.innerHTML = '<header><h2 id="fav-title">' + name + '</h2><button type="button" aria-label="' +
+(en ? 'Close' : 'Закрыть') + '">×</button></header><p></p><div class="works__grid"></div>';
+var grid = panel.querySelector('.works__grid');
+var launcher = document.createElement('button');
+launcher.className = 'fav-open';
+launcher.type = 'button';
+launcher.innerHTML = icon + '<span>' + name + '</span><b></b>';
+var intro = U.page === 'portfolio' && document.querySelector('.intro--compact');
+var host = intro || (U.page === 'category' || U.page === 'work') && box.querySelector('.pagehead, .work-page');
+var note = document.createElement('div');
+note.className = 'fav-note';
+note.setAttribute('role','status');
+var timer;
+function announce(message) {
+clearTimeout(timer);
+(panel.open ? panel : box).append(note);
+note.textContent = message;
+timer = setTimeout(function () { note.textContent = ''; }, 2500);
+}
+function updateButton(btn) {
+var id = btn.dataset.favorite, on = saved.has(id);
+var label = on ? (en ? 'Remove from favorites' : 'Убрать из избранного') :
+(en ? 'Add to favorites' : 'Добавить в избранное');
+btn.title = label;
+btn.setAttribute('aria-label', label + ' · ' + T(index.get(id).title));
+btn.setAttribute('aria-pressed', String(on));
+}
+function toggle(btn) {
+var id = btn.dataset.favorite, k = prefix + id;
+var on = btn.getAttribute('aria-pressed') !== 'true';
+if (preview) {
+if (on) saved.set(id,Date.now()); else saved.delete(id);
+sync(); return;
+}
+try {
+if (on) localStorage.setItem(k, String(Date.now()));
+else localStorage.removeItem(k);
+} catch (e) {
+announce(en ? 'Browser storage unavailable. Favorites unchanged.' : 'Браузер запретил сохранение. Избранное не изменилось.');
+return;
+}
+sync();
+announce(on ? (en ? 'Saved to favorites' : 'Добавлено в избранное') :
+(en ? 'Removed from favorites' : 'Убрано из избранного'));
+}
+function addButton(parent, id) {
+var btn = document.createElement('button');
+btn.type = 'button';
+btn.className = 'fav-toggle';
+btn.dataset.favorite = id;
+btn.innerHTML = icon;
+updateButton(btn);
+btn.onclick = function () { toggle(btn); };
+parent.append(btn);
+}
+function decorate(root) {
+root.querySelectorAll('a.work[data-work-id]').forEach(function (link) {
+var wrap = document.createElement('div');
+wrap.className = 'fav-tile';
+link.replaceWith(wrap);
+wrap.append(link);
+addButton(wrap, link.dataset.workId);
+});
+}
+function showList() {
+var focus = Array.from(grid.querySelectorAll('button')).indexOf(document.activeElement);
+panel.querySelector('p').textContent = saved.size ?
+(en ? 'Saved in this browser only.' : 'Список хранится только в этом браузере.') :
+(en ? 'Tap the heart on a project to save it here.' : 'Нажмите на сердечко на карточке работы, чтобы сохранить её здесь.');
+grid.innerHTML = Array.from(saved.keys()).sort(function (a,b) { return saved.get(b)-saved.get(a); })
+.map(function (id) { return card(index.get(id),false); }).join('');
+grid.querySelectorAll('.fade').forEach(function (a) { a.classList.remove('fade'); });
+decorate(grid);
+var buttons = grid.querySelectorAll('button');
+if (focus >= 0) (buttons[Math.min(focus,buttons.length-1)] || panel.querySelector('button')).focus();
+}
+function sync() {
+var fresh = new Map();
+try {
+if (!preview) items.forEach(function (w) {
+var stamp = Number(localStorage.getItem(prefix + w.id));
+if (stamp > 0) fresh.set(w.id,stamp);
+});
+if (!preview) saved = fresh;
+} catch (e) {   }
+launcher.querySelector('b').textContent = saved.size;
+launcher.title = name;
+launcher.setAttribute('aria-label',name + ' · ' + saved.size);
+launcher.classList.toggle('has-saved',saved.size > 0);
+box.querySelectorAll('[data-favorite]').forEach(updateButton);
+if (panel.open) showList();
+}
+decorate(box);
+if (U.page === 'work' && index.has(U.work)) {
+addButton(box.querySelector('.gallery') || box.querySelector('.work-page'), U.work);
+}
+if (!host && !box.querySelector('[data-favorite]')) return;
+if (intro) intro.append(launcher);
+else if (host) host.prepend(launcher);
+else box.querySelector('.fav-tile')?.closest('.shelf')?.querySelector('.shelf__head')?.append(launcher);
+box.append(panel);
+launcher.onclick = function () { panel.showModal(); sync(); };
+panel.querySelector('button').onclick = function () { panel.close(); };
+panel.onclick = function (e) {
+var r = panel.getBoundingClientRect();
+if (e.target === panel && (e.clientX<r.left || e.clientX>r.right || e.clientY<r.top || e.clientY>r.bottom)) panel.close();
+};
+var events = new AbortController();
+box._favorites = function () { events.abort(); launcher.remove(); clearTimeout(timer); };
+window.addEventListener('storage',function (e) { if (!e.key || e.key.startsWith(prefix)) sync(); },{signal:events.signal});
+window.addEventListener('pageshow',sync,{signal:events.signal});
+sync();
+}
 box.hidden = false;
+initFavorites();
 initShelves(box);
 initGallery();
 initCalc();
@@ -915,12 +1083,18 @@ if (!K) return;
 var sum = el.querySelector('.svc-calc__sum'), range = el.querySelector('.svc-calc__range');
 var currency = el.querySelector('.svc-calc__cur');
 var out = el.querySelector('.svc-calc__price'), note = el.querySelector('.svc-calc__note');
-var calcGo = el.querySelector('.svc-calc__go');
-var go = calcGo || box.querySelector('.svc-estimate__go');
+var links = box.querySelectorAll('.svc-estimate__go, .svc-calc__go, .svc--order .cta-btn--tg');
+var originalLinks = Array.from(links, function (link) { return link.href; });
+function updateLinks(text) {
+links.forEach(function (link, i) {
+link.href = text ? U.askUrl(C.services.orderUrl, { ru: text, en: text }) : originalLinks[i];
+});
+}
 var EN = document.documentElement.lang === 'en';
 var fmt = function (n) { return EN ? n.toLocaleString('en-US') + '\u00a0₽' : n.toLocaleString('ru-RU').replace(/\s/g, '\u00a0') + '\u00a0₽'; };
 var digits = function (n) { return EN ? n.toLocaleString('en-US') : n.toLocaleString('ru-RU').replace(/\s/g, '\u00a0'); };
 function show(n, changed) {
+sum.removeAttribute('aria-invalid');
 if (EN) currency.innerHTML = '₽' + U.svc.usdBadge(n);
 var low = K.min && n < K.min;
 if (low) n = K.min;
@@ -929,10 +1103,7 @@ var price = n <= K.threshold ? K.fixed : Math.round(n * K.percent / 100);
 out.innerHTML = U.svc.priceText(fmt(price));
 U.svc.updateUsdPrices();
 note.textContent = T(low && K.minNote ? K.minNote : n <= K.threshold ? K.fixedNote : K.percentNote);
-if (go && (calcGo || changed)) {
-var t = String(T(K.ask) || '').replace('{budget}', fmt(n)).replace('{price}', fmt(price));
-go.href = U.askUrl((C.services || {}).orderUrl, { ru: t, en: t });
-}
+if (changed) updateLinks(String(T(K.ask) || '').replace('{budget}', fmt(n)).replace('{price}', fmt(price)));
 }
 var lo = K.min || 10000, hi = K.max || 2000000, span = Math.log(hi / lo);
 function toSum(pos) {
@@ -940,19 +1111,66 @@ var v = lo * Math.exp(span * pos / 1000), st = v < 100000 ? 1000 : v < 500000 ? 
 return Math.round(v / st) * st;
 }
 function toPos(n) { return n <= lo ? 0 : n >= hi ? 1000 : Math.round(1000 * Math.log(n / lo) / span); }
-function fromSum(changed) {
-var n = parseInt(String(sum.value).replace(/\D/g, '').slice(0, 15), 10) || 0;
-sum.value = n ? digits(n) : '';
-range.value = toPos(n);
-show(n, changed);
+function parseBudget(value) {
+var text = value.trim().replace(/\s*(?:₽|руб\.?|RUB)$/i, '').replace(/[\u00a0\u202f]/g, ' ');
+var parts = /^(\d{1,15}|\d{1,3}([ ,.])\d{3}(?:\2\d{3}){0,3})(?:([.,])(\d{1,2}))?$/.exec(text);
+if (!parts || (parts[2] && parts[2] === parts[3])) return null;
+var rubles = Number(parts[1].replace(/[ ,.]/g, ''));
+if (parts[4] && Number(parts[4][0]) >= 5) rubles++;
+return rubles < 1e15 ? rubles : null;
 }
-sum.addEventListener('input', function () { fromSum(true); });
-sum.addEventListener('change', function () {
-var n = parseInt(String(sum.value).replace(/\D/g, '').slice(0, 15), 10) || 0;
-if (K.min && n < K.min) { sum.value = digits(K.min); fromSum(true); }
+var formatted = true;
+function writeSum(n, left) {
+formatted = true;
+sum.value = digits(n);
+if (left == null) return;
+var pos = 0;
+while (pos < sum.value.length && left > 0) {
+if (/\d/.test(sum.value[pos])) left--;
+pos++;
+}
+sum.setSelectionRange(pos, pos);
+}
+function fromSum(event) {
+var raw = sum.value;
+var editing = event && event.type === 'input';
+var integerEdit = editing && formatted && (/^delete/.test(event.inputType) ||
+(event.inputType === 'insertText' && /^\d$/.test(event.data)));
+var text = integerEdit ? raw.replace(EN ? /,/g : /\u00a0/g, '') : raw;
+var n = parseBudget(text);
+if (n === null) {
+formatted = false;
+var empty = !text.trim();
+if (!empty) sum.setAttribute('aria-invalid', 'true');
+else sum.removeAttribute('aria-invalid');
+currency.textContent = '₽';
+out.textContent = '';
+note.textContent = EN ? 'Enter a budget in rubles, e.g. 150,000.' : 'Укажите бюджет в рублях, например 150 000.';
+range.value = 0;
+range.setAttribute('aria-valuetext', fmt(lo));
+updateLinks('');
+return;
+}
+if (!editing && K.min && n < K.min) n = K.min;
+if (!editing || integerEdit || /^\d+$/.test(raw)) {
+var left = editing ? raw.slice(0, sum.selectionStart).replace(/\D/g, '').length : null;
+writeSum(n, left);
+} else formatted = false;
+range.value = toPos(n);
+show(n, !!event);
+}
+sum.addEventListener('input', fromSum);
+sum.addEventListener('change', fromSum);
+range.addEventListener('input', function () {
+var n = toSum(+range.value);
+writeSum(n);
+show(n, true);
 });
-range.addEventListener('input', function () { var n = toSum(+range.value); sum.value = digits(n); show(n, true); });
-fromSum(false);
+fromSum();
+if (!new URLSearchParams(location.search).has('prerender')) {
+sum.disabled = false;
+range.disabled = false;
+}
 }
 function lightSlide(img) {
 var GW = 24, GH = 18;

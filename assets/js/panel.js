@@ -639,6 +639,7 @@ isOpen = yes;
 if (!yes) modeRow.open = false;
 clearTimeout(tOpen); clearTimeout(tClose);
 if (yes) {
+closeOffer();
 syncLang();
 panel.classList.remove('is-closing');
 panel.hidden = false;

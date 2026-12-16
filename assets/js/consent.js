@@ -31,13 +31,30 @@ function save(v) {
 try { localStorage.setItem(KEY, v); temporaryChoice = null; } catch (e) { temporaryChoice = v; }
 }
 var loaded = false;
+function editorBrowser() {
+try {
+return Object.keys(localStorage).some(function (key) { return key.indexOf('kb-editor-') === 0; });
+} catch (_) { return true; }
+}
+function cleanAddress(value) {
+if (!value) return '';
+try {
+var url = new URL(value, location.href);
+if (!/^https?:$/.test(url.protocol)) return '';
+return url.origin + (url.origin === location.origin ? url.pathname : '/');
+} catch (_) { return ''; }
+}
+function sendView(from) {
+if (!loaded || get() !== 'yes' || !window.ym || editorBrowser()) return;
+window.ym(+ID, 'hit', cleanAddress(location.href), {
+title: document.title, referer: cleanAddress(from)
+});
+}
 document.addEventListener('site-pageview', function (e) {
-if (!loaded || get() !== 'yes' || !window.ym) return;
-var from = e.detail && e.detail.from;
-window.ym(+ID, 'hit', location.href, from ? { title: document.title, referer: from } : { title: document.title });
+sendView(e.detail && e.detail.from);
 });
 document.addEventListener('click', function (e) {
-if (!loaded || get() !== 'yes' || !window.ym ||
+if (!loaded || get() !== 'yes' || !window.ym || editorBrowser() ||
 !/^(www\.)?kirillbuldakov\.ru$/i.test(location.hostname)) return;
 var link = e.target.closest && e.target.closest('a[data-contact-channel]');
 if (!link) return;
@@ -46,7 +63,7 @@ if (['telegram', 'vk', 'email'].indexOf(channel) < 0) return;
 window.ym(+ID, 'reachGoal', 'contact_' + channel, { page: location.pathname });
 });
 function loadMetrika() {
-if (loaded || get() !== 'yes') return;
+if (loaded || get() !== 'yes' || editorBrowser()) return;
 if (document.prerendering) {
 document.addEventListener('prerenderingchange', loadMetrika, { once: true });
 return;
@@ -59,11 +76,13 @@ s.async = true;
 s.src = 'https://mc.yandex.ru/metrika/tag.js';
 document.head.appendChild(s);
 window.ym(+ID, 'init', {
-clickmap: true,
-trackLinks: true,
+defer: true,
+clickmap: false,
+trackLinks: false,
 accurateTrackBounce: true,
 webvisor: false
 });
+sendView(document.referrer);
 }
 function clearMetrika() {
 var parts = location.hostname.split('.');
@@ -96,6 +115,10 @@ function showState() {
 var v = get();
 Array.prototype.forEach.call(document.querySelectorAll('[data-bind="consent-state"]'), function (el) {
 el.textContent = v === 'yes' ? UI.stateYes : v === 'no' ? UI.stateNo : UI.stateNone;
+if (v === 'yes' && editorBrowser()) {
+el.textContent = EN ? 'Metrica is off in this browser to protect local data' :
+'Метрика отключена в этом браузере для защиты локальных данных';
+}
 el.setAttribute('data-state', v || 'none');
 });
 Array.prototype.forEach.call(document.querySelectorAll('.choice [data-consent]'), function (b) {
@@ -130,16 +153,17 @@ if (box) hide(box);
 });
 function syncConsent() {
 var value = get();
-if (value === 'yes') loadMetrika();
+if (value === 'yes' && !editorBrowser()) loadMetrika();
 else if (loaded) { clearMetrika(); location.reload(); return; }
 showState();
-var box = document.querySelector('.cookie');
+var box = document.querySelector('.cookie:not([data-season-offer])');
 if (value === 'yes' || value === 'no') {
 if (box) hide(box);
 } else if (!onPolicy && !box) banner();
 }
 window.addEventListener('storage', function (e) {
-if (e.storageArea !== localStorage || (e.key !== KEY && e.key !== null)) return;
+if (e.storageArea !== localStorage ||
+(e.key !== KEY && e.key !== null && e.key.indexOf('kb-editor-') !== 0)) return;
 temporaryChoice = null;
 syncConsent();
 });

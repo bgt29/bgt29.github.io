@@ -7,6 +7,8 @@ const F = window.AdminFields, parse = window.AdminData.parse;
 const $desk=$('desk'), modal=$('dialog'), panel=$('dialog-body');
 let group=F.groups[0], selected=0, lang='ru', editing=false, model, original, base='', key='', auth=null, sha='', handle=null;
 let githubRequest=null, leftGithub=false;
+let draftWriteFailed=false;
+$('state').setAttribute('role','status');
 let bridge=null, media=[], gallery={}, mediaUrls=[], previewStyle, timer, notification, dirty=false, busy=false, stored='', stale=false;
 try { sessionStorage.removeItem('admin-auth');localStorage.removeItem('admin-auth'); } catch(e) {   }
 const repoDefault='bgt29/bgt29.github.io';
@@ -36,13 +38,14 @@ function updateState(){
 for(const [path,url] of draftThumbnails){
 if(auth||!media.some(x=>mediaPath(x)===path)){URL.revokeObjectURL(url);draftThumbnails.delete(path);}
 }
-$('state').textContent=stale?'Версия изменилась':dirty?'Есть черновик':'Изменений нет';
+$('state').classList.toggle('draft-error',draftWriteFailed);
+$('state').textContent=stale?'Версия изменилась':draftWriteFailed?'Последние изменения не сохранены':dirty?'Есть черновик':'Изменений нет';
 $('source').textContent=auth?auth.repo+' / '+auth.branch:handle?'Файл на компьютере':'Локальный черновик в браузере';
 const changed=dirty||(!auth&&media.length>0);if(!dirty&&!auth&&media.length)$('state').textContent='Фотографии в черновике: '+media.length;
 $('review').disabled=!changed||busy;$('reset').disabled=!changed||busy;
 $('account').textContent=auth?'Подключение GitHub':'Подключить GitHub';
 }
-function noteChange(){if(editing)desk.touch(rows()[selected]);dirty=true;updateState();clearTimeout(timer);timer=setTimeout(persist,350);}
+function noteChange(){if(editing){const row=rows()[selected];desk.touch(row);if(tracked.has(row))changedRows.add(row);}dirty=true;updateState();clearTimeout(timer);timer=setTimeout(persist,350);}
 let trash=[],savedTrash=[];
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const bin=window.AdminTrash;
@@ -94,18 +97,28 @@ if(items.length)data.trash=items;
 if(text!==null&&!same(items,checkpoint))data.savedTrash=checkpoint;
 const value=Object.keys(data).length?JSON.stringify(data):'';
 if(value)localStorage.setItem(key,value);else localStorage.removeItem(key);
-stored=value;
+stored=value;draftWriteFailed=false;
 trash=items;savedTrash=text===null?items:checkpoint;
 armExpiry();
 }
 function persist(){
-if(!model||!dirty)return;
-const text=model.text();
+if(!model||!dirty)return true;
 try{
+const text=model.text();
 storeData(text===base?null:text,trash,savedTrash);
 dirty=text!==base;
-}catch(e){notify(stale?e.message:'Браузер не сохранил черновик. Скачайте файл в окне проверки.');}
+saveVersions();
+}catch(e){
+draftWriteFailed=true;
+notify(stale?e.message:'Браузер не сохранил черновик. Скачайте файл в окне проверки.');
 updateState();
+return false;
+}
+updateState();
+return true;
+}
+function beforeSwitch(){
+if(!persist()||stale)throw Error('Сначала сохраните или скачайте изменения в окне проверки.');
 }
 function compatibleDraft(before,after,draft){
 if(same(before,after)||same(before,draft))return true;
@@ -140,7 +153,8 @@ window.AdminSelection(prev,edited.config).apply(next.config);
 }catch(e){throw new Error('Не удалось прочитать данные черновика. '+e.message);}
 trash=data.trash||[];savedTrash=data.savedTrash||trash;
 const firstLoad=!model;
-model=next;base=source;original=parse(base).config;key=storageKey;stored=draft;stale=conflict;dirty=model.text()!==base;
+changedRows.clear();
+model=next;base=source;original=parse(base).config;key=storageKey;stored=draft;draftWriteFailed=false;stale=conflict;dirty=model.text()!==base;
 sweep();
 selected=0;registry.clear();screen='home';editing=false;if(firstLoad)restoreRoute();else render('replace');
 if(conflict)notify('На сайте уже другая версия. Черновик сохранён, его можно скачать.');
@@ -605,7 +619,7 @@ arrows(line,v,i,()=>drawForm(path));line.append(button('Убрать строк�
 return;
 }
 const options=choice(path,v);
-let input=options?optionSelect(options,v):el(typeof v==='string'&&(v.length>90||['body','description','short','lead','heroLead','quote','text','bio'].some(s=>path.includes(s)))?'textarea':'input');
+let input=options?optionSelect(options,v):el(typeof v==='string'&&(v.length>90||['body','description','short','lead','heroLead','quote','text','bio','pcStory','codeStory','photoStory','freeTime','nickStory'].some(s=>path.includes(s)))?'textarea':'input');
 if(!options){if(typeof v==='boolean'){input.type='checkbox';input.checked=v;}else{if(typeof v==='number')input.type='number';input.value=v??'';}}
 const localized=(k==='en'||k==='ru')&&typeof v==='string'&&model.config.english?.enabled;
 const other=localized&&obj[k==='ru'?'en':'ru'];
@@ -1178,6 +1192,129 @@ row.review[key]={ru:'',en:''};noteChange();drawForm();
 }
 root.append(button('Удалить отзыв',()=>askDelete(selected,row,row),'mini danger'));
 }
+const tracked=new WeakMap(), changedRows=new Set();
+const versionKey=()=>key+':versions';
+const skipFields=(g,path)=>g.entries&&path.length===1&&['services','articles','portfolio','reviews'].includes(path[0])?['items','pages','rating']:[];
+function snapshot(row,g,path){
+const omit=skipFields(g,path);
+return JSON.parse(JSON.stringify(Object.fromEntries(Object.entries(row).filter(([k])=>!omit.includes(k)))));
+}
+function revisionRef(g,path,data){
+if(g.entries)return path.join('.');
+return data.id?'id:'+data.id:'content:'+JSON.stringify(data);
+}
+function readVersions(){
+const list=JSON.parse(localStorage.getItem(versionKey())||'[]',(k,v)=>{
+if(['__proto__','prototype','constructor'].includes(k))throw Error('Повреждённая версия');
+return v;
+});
+if(!Array.isArray(list)||!list.every(v=>Number.isFinite(v.time)&&v.data&&typeof v.data==='object'&&!Array.isArray(v.data)))throw Error('Повреждённая история');
+return list;
+}
+function saveVersions(){
+if(!changedRows.size)return;
+try{
+let list=readVersions();
+for(const row of changedRows){
+const prev=tracked.get(row);
+if(!prev||prev.model!==model)continue;
+const {g,path,data}=prev;
+const next=snapshot(row,g,path);
+if(same(data,next))continue;
+const from=revisionRef(g,path,data),ref=revisionRef(g,path,next);
+if(!g.entries&&at(g.path).some(other=>other!==row&&[from,ref].includes(revisionRef(g,path,other))))continue;
+if(from!==ref)list=list.filter(v=>v.group!==g.key||v.ref!==ref);
+let count=0;
+list=list.filter(v=>{
+if(v.group!==g.key||v.ref!==from)return true;
+v.ref=ref;
+return !same(v.data,data)&&!same(v.data,next)&&++count<10;
+});
+list.unshift({group:g.key,ref,time:Date.now(),data});
+prev.data=next;
+}
+let size=0;
+const keep=[];
+for(const item of list){
+size+=JSON.stringify(item).length+1;
+if(size>600000)break;
+keep.push(item);
+}
+if(list.length&&!keep.length)throw Error('Слишком большая запись');
+if(keep.length)localStorage.setItem(versionKey(),JSON.stringify(keep));
+}catch{
+notify('Черновик сохранён. Историю записать не удалось. Проверьте свободное место в браузере.');
+}finally{changedRows.clear();}
+}
+function restoreVersion(row,version){
+const path=currentPath();
+if(stale||busy||row!==rows()[selected]){notify('Обновите редактор перед восстановлением.');return;}
+if(!confirm('Вернуть выбранную версию «'+title(row,selected)+'» в черновик на обоих языках?'))return;
+try{
+checkVersion();
+const next=parse(model.text()), target=at(path,next.config);
+const omit=skipFields(group,path);
+const values=structuredClone(version.data);
+for(const k of omit){
+if(Object.hasOwn(target,k))values[k]=target[k];else delete values[k];
+}
+if(values.id&&!group.entries&&rows().some(r=>r!==row&&r.id===values.id)){
+notify('Этот адрес уже занят другой записью. Черновик не изменён.');return;
+}
+reconcile(target,values);
+const clean=same(original,next.config);
+const source=clean?base:next.text();
+const reopened=parse(source);
+storeData(clean?null:source,trash,savedTrash);
+clearTimeout(timer);
+reconcile(row,values);
+changedRows.add(row);
+dirty=!clean;
+saveVersions();
+model=reopened;
+if(!group.entries&&!values.id)rowKeys.set(rows()[selected],recordKey(row,selected));
+part='main';render('replace');$('record-title').focus();
+notify(clean?'Восстановлена исходная версия.':'Версия восстановлена в черновике.');
+}catch(e){notify(stale?e.message:'Вернуть версию не удалось. Проверьте хранилище браузера.');}
+}
+function versionList(root,row,path){
+persist();
+const current=snapshot(row,group,path),ref=revisionRef(group,path,current);
+root.append(el('p','До 10 прошлых версий этой записи в текущем браузере. Восстановление меняет черновик на обоих языках. Файлы фотографий хранятся отдельно.','hint'));
+let list;
+try{
+if(!group.entries&&rows().some(r=>r!==row&&revisionRef(group,path,r)===ref)){
+root.append(el('p','Невозможно отличить эту запись от другой. Уточните адрес или содержимое.','hint'));return;
+}
+list=readVersions().filter(v=>v.group===group.key&&v.ref===ref&&!same(v.data,current));
+}catch{root.append(el('p','История недоступна в этом браузере.','dialog-error'));return;}
+if(!list.length){root.append(el('p','История появится после первого изменения записи.','empty'));return;}
+for(const version of list){
+const diff=[];
+function compare(a,b,labels){
+if(same(a,b))return;
+if(a&&b&&typeof a==='object'&&typeof b==='object'){
+for(const k of new Set([...Object.keys(a),...Object.keys(b)])){
+compare(a[k],b[k],labels.concat(Array.isArray(a)?'№ '+(+k+1):human(k)));
+}
+}else diff.push([labels,a,b]);
+}
+compare(current,version.data,[]);
+if(!diff.length)continue;
+const item=el('details',undefined,'revision');
+const heading=el('summary',new Date(version.time).toLocaleString('ru-RU'));
+heading.append(el('span',Array.from(new Set(diff.map(([labels])=>labels[0]))).join(', ')));
+item.append(heading);
+for(const [labels,now,then] of diff){
+const line=el('div',undefined,'change');
+const describe=v=>v===undefined?'Нет поля':typeof v==='object'?JSON.stringify(v):String(v)||'Пусто';
+line.append(el('small',labels.join(' › ')),el('del','Сейчас · '+describe(now)),el('ins','В версии · '+describe(then)));
+item.append(line);
+}
+item.append(button('Восстановить в черновик',()=>restoreVersion(row,version),'primary'));
+root.append(item);
+}
+}
 function drawForm(openPath){
 const root=$('form'),expanded=Array.from(root.querySelectorAll('details[open]'),e=>e.dataset.path);
 if(openPath)for(let i=1;i<=openPath.length;i++)expanded.push(JSON.stringify(openPath.slice(0,i)));
@@ -1185,7 +1322,8 @@ mediaUrls.forEach(u=>URL.revokeObjectURL(u));mediaUrls=[];
 root.replaceChildren();$('ru').setAttribute('aria-pressed',String(lang==='ru'));$('en').setAttribute('aria-pressed',String(lang==='en'));
 const row=rows()[selected];$('record-title').textContent=row?title(row,selected):'Выберите запись';if(!row)return;
 const path=currentPath(),keys=Object.keys(row);
-const skip=group.entries&&path.length===1&&['services','articles','portfolio','reviews'].includes(path[0])?['items','pages','rating']:[];
+const skip=skipFields(group,path);
+if(!tracked.has(row))tracked.set(row,{g:group,path,model,data:snapshot(row,group,path)});
 const main=group.first||keys.filter(k=>!skip.includes(k)).slice(0,8);
 const modular=['services','portfolio','articles'].includes(group.key);
 const prices=group.key==='services'?keys.filter(k=>/price|^calc$|^tariff/i.test(k)):[];
@@ -1198,6 +1336,7 @@ if(group.key==='portfolio')sections.push(['related','Похожие работы
 if(modular)sections.push(['blocks','Блоки страницы']);
 if(['portfolio','articles'].includes(group.key))sections.push(['photos','Фото']);
 if(extra.length||group.create)sections.push(['settings','Параметры']);
+sections.push(['history','История']);
 if(!sections.some(x=>x[0]===part))part='main';
 const nav=el('div',undefined,'form-sections');nav.setAttribute('role','group');nav.setAttribute('aria-label','Разделы карточки');
 sections.forEach(([id,label])=>{const b=button(label,()=>{part=id;syncRoute('replace');drawForm();root.querySelector('[aria-pressed=true]')?.focus();});b.dataset.part=id;b.setAttribute('aria-pressed',String(part===id));nav.append(b);});
@@ -1207,6 +1346,7 @@ if(part==='main'||part==='prices'||part==='settings'){
 const fields=part==='main'?mainKeys:part==='prices'?prices:extra;
 fields.forEach(k=>field(root,path.concat(k),human(k),expanded));
 }
+if(part==='history')versionList(root,row,path);
 if(part==='related')relatedWorks(root,row);
 if(part==='review')workReview(root,row,path,expanded);
 if(part==='works')serviceWorks(root,row);
@@ -1236,6 +1376,47 @@ const blob=await asset.blob(),uri=await new Promise((ok,fail)=>{const reader=new
 css=css.split(ref).join('url("'+uri+'")');
 }));
 return css;
+}
+let previewWidth = matchMedia('(max-width: 700px)').matches ? 390 : 1280;
+function previewViewport(frame, loading) {
+const tools=el('div',undefined,'view-tools'), stage=el('div',undefined,'view-stage');
+let zoomed=false;
+const scaleLabel=button('',()=>{
+zoomed=!zoomed;
+fit();
+stage.scrollTo((stage.scrollWidth-stage.clientWidth)/2,0);
+},'view-size');
+tools.setAttribute('role','group');
+tools.setAttribute('aria-label','Размер экрана');
+scaleLabel.setAttribute('aria-live','polite');
+const choices=[[390,'Телефон'],[1280,'Компьютер']];
+const buttons=choices.map(([width,label])=>{
+const control=button(label,()=>{previewWidth=width;zoomed=false;fit();});
+tools.append(control);
+return control;
+});
+function fit(){
+const width=previewWidth;
+const scale=zoomed?1:Math.min(1,stage.clientWidth/width,stage.clientHeight/(width===390?844:800));
+if(scale<=0)return;
+buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(choices[i][0]===width)));
+frame.style.width=width+'px';
+frame.style.height=(width===390?844:800)+'px';
+stage.classList.toggle('view-actual',zoomed);
+frame.style.transform=zoomed?'none':'translate(-50%, -50%) scale('+scale+')';
+scaleLabel.title=zoomed?'Вписать в окно':'Показать в натуральную величину';
+scaleLabel.setAttribute('aria-label',scaleLabel.title+' · '+width+' × '+frame.style.height.slice(0,-2));
+scaleLabel.disabled=!zoomed&&scale===1;
+scaleLabel.textContent=zoomed?'Вписать в окно':width+' × '+frame.style.height.slice(0,-2)+' · '+Math.round(scale*100)+' %';
+}
+tools.append(scaleLabel);
+panel.prepend(tools);
+panel.append(stage);
+stage.append(loading,frame);
+const observer=new ResizeObserver(fit);
+observer.observe(stage);
+fit();
+modal.addEventListener('close',()=>observer.disconnect(),{once:true});
 }
 async function preview(){
 dialog('Предпросмотр');modal.classList.add('wide');
@@ -1272,7 +1453,7 @@ if(!modal.open||!panel.contains(loading))return;
 const frame=el('iframe',undefined,'preview-loading');frame.title='Страница с вашими изменениями';frame.setAttribute('sandbox','allow-scripts');frame.src='/admin/preview.html';
 frame.addEventListener('load',()=>frame.contentWindow.postMessage({type:'kb-preview',uploads,pending,config:model.config,lang:lang,attrs:attrs,css:previewStyle,shell:nodes.map(n=>n.outerHTML).join(''),theme:matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'},'*'),{once:true});
 const response=e=>{if(e.source!==frame.contentWindow)return;if(e.data?.type==='kb-preview-done'){loading.remove();frame.classList.remove('preview-loading');}if(e.data?.type==='kb-preview-error')loading.textContent='Не удалось показать страницу.';};
-window.addEventListener('message',response);modal.addEventListener('close',()=>{window.removeEventListener('message',response);frame.remove();},{once:true});panel.append(frame);
+window.addEventListener('message',response);modal.addEventListener('close',()=>{window.removeEventListener('message',response);frame.remove();},{once:true});previewViewport(frame,loading);
 }
 async function checksum(s){const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');}
 async function requestBuild(path,data){
@@ -1337,7 +1518,7 @@ const plan=window.AdminSelection(original,model.config);
 const photos=(auth?[]:media).map(file=>({file,checked:true,path:'Фото · '+(file.work==='@library'?'Медиатека':file.work),after:file.file.name}));
 const choices=plan.changes.concat(photos),full=model.text();
 dialog('Проверка изменений');modal.scrollTop=0;
-panel.append(el('p','Отметьте, что применить сейчас. Остальные изменения останутся в черновике.','hint'));
+panel.append(el('p','Отметьте, что применить сейчас.','hint'));
 const controls=el('div',undefined,'selection-head'),master=el('input'),caption=el('label','Выбрать всё');
 master.type='checkbox';caption.prepend(master);controls.append(caption);panel.append(controls);
 const list=el('div',undefined,'selection-list'),inputs=[];
@@ -1361,6 +1542,13 @@ const n=choices.filter(x=>x.checked).length;
 master.checked=!!n&&n===choices.length;master.indeterminate=!!n&&!master.checked;
 count.textContent='Выбрано '+n+' из '+choices.length;
 warnings.replaceChildren();actions.replaceChildren(count);
+if(draftWriteFailed&&!stale){
+warnings.append(el('p','Последние изменения есть только в этой вкладке. Скачайте все правки или освободите место в браузере и повторите сохранение.','dialog-error'));
+actions.append(button('Скачать все правки',()=>download(full)),
+button('Повторить сохранение',()=>{if(persist())notify('Черновик сохранён.');refresh();}));
+}else if(!stale&&n<choices.length){
+warnings.append(el('p','Остальные изменения останутся в черновике.','hint'));
+}
 if(!n){warnings.append(el('p','Выберите хотя бы одно изменение.','hint'));return;}
 const selected=parse(base);
 plan.apply(selected.config);
@@ -1376,7 +1564,8 @@ const f=x.file;
 if(x.checked&&f.work!=='@library'&&!ids.has(f.work))errors.push('Для фото «'+f.file.name+'» выберите запись '+f.work+'.');
 if(!x.checked&&f.work==='@library'&&text.includes(mediaPath(f).slice(1)))errors.push('Для выбранных правок нужно фото «'+f.file.name+'».');
 }
-actions.append(button('Скачать config.js',()=>download(text)));
+if(!draftWriteFailed||stale||n<choices.length)actions.append(button('Скачать config.js',()=>download(text)));
+if(draftWriteFailed&&!stale&&n<choices.length)errors.push('Для частичного применения сначала сохраните черновик.');
 if(auth&&routeKeys(original)!==routeKeys(config))errors.push('Изменился набор адресов. Скачайте конфиг и пересоберите сайт.');
 for(const message of errors)warnings.append(el('p',message,'dialog-error'));
 if(errors.length)return;
@@ -1414,19 +1603,19 @@ ensureCurrent(batch);
 const {text}=batch;
 if(auth){
 const fresh=await remoteFile(auth);
-if(fresh.sha!==sha&&fresh.text!==text){stale=true;throw Error('Файл на GitHub изменился. Черновик сохранён. Скачайте его перед сбросом.');}
+if(fresh.sha!==sha&&fresh.text!==text){stale=true;throw Error('Файл на GitHub изменился. Скачайте черновик перед сбросом.');}
 if(fresh.sha===sha){const r=await api(auth,{method:'PUT',body:JSON.stringify({message:'Обновление контента через редактор сайта',content:encode(text),branch:auth.branch,sha:sha})});sha=r.content.sha;}else sha=fresh.sha;
 }else{
 if(!window.showOpenFilePicker)throw Error('Этот браузер поддерживает скачивание через «Скачать config.js».');
 const target=handle||(await showOpenFilePicker({multiple:false,types:[{description:'Конфиг сайта',accept:{'text/javascript':['.js']}}]}))[0];
-if(await (await target.getFile()).text()!==base)throw Error('Содержимое выбранного файла отличается. Правки сохранены в черновике.');
+if(await (await target.getFile()).text()!==base)throw Error('Содержимое выбранного файла отличается. Скачайте черновик перед сбросом.');
 const writer=await target.createWritable();await writer.write(text);await writer.close();handle=target;
 }
 const rest=finish(batch);modal.close();notify((auth?'Конфиг сохранён в GitHub.':'Конфиг записан в выбранный файл.')+rest);
 }
 async function run(fn){
 if(busy)return;busy=true;$('close').disabled=true;const buttons=Array.from(panel.querySelectorAll('button:not(:disabled)'));buttons.forEach(b=>b.disabled=true);
-try{await fn();}catch(e){if(e.name!=='AbortError'){if(modal.open)problem(e.message||'Ошибка соединения. Черновик сохранён.');else notify(e.message);}}
+try{await fn();}catch(e){if(e.name!=='AbortError'){if(modal.open)problem(e.message||'Ошибка соединения. Проверьте состояние черновика.');else notify(e.message);}}
 finally{busy=false;$('close').disabled=false;buttons.forEach(b=>b.disabled=false);updateState();}
 }
 function reconcile(target,value){
@@ -1444,7 +1633,7 @@ if(!window.isSecureContext){
 problem('Подключение GitHub доступно по HTTPS или на этом компьютере через 127.0.0.1.');
 return;
 }
-if(auth){const history=el('a','История версий на GitHub ↗');history.href='https://github.com/'+auth.repo+'/commits/'+encodeURIComponent(auth.branch)+'/assets/js/config.js';history.target='_blank';history.rel='noopener';panel.append(el('p',auth.repo+' · '+auth.branch),history,button('Отключиться',()=>run(async()=>{persist();auth=null;sha='';handle=null;location.reload();})));return;}
+if(auth){const history=el('a','История версий на GitHub ↗');history.href='https://github.com/'+auth.repo+'/commits/'+encodeURIComponent(auth.branch)+'/assets/js/config.js';history.target='_blank';history.rel='noopener';panel.append(el('p',auth.repo+' · '+auth.branch),history,button('Отключиться',()=>run(async()=>{beforeSwitch();auth=null;sha='';handle=null;location.reload();})));return;}
 panel.append(el('p','Ключ с правом Contents на репозиторий нужен только для записи. Он хранится в памяти до выхода, обновления или ухода со страницы.','hint'));
 const token=fieldLabel(panel,'Ключ доступа',el('input'));token.type='password';token.autocomplete='off';token.spellcheck=false;
 modal.addEventListener('close',()=>{token.value='';},{once:true});
@@ -1454,7 +1643,7 @@ panel.append(button('Подключиться',()=>run(async()=>{
 const a={token:token.value.trim(),repo:repo.value.trim(),branch:branch.value.trim()};
 if(!a.token||!a.branch||!/^[\w.-]+\/[\w.-]+$/.test(a.repo))throw Error('Заполните ключ, ветку и репозиторий в формате владелец/название.');
 token.value='';
-const f=await remoteFile(a);parse(f.text);persist();
+const f=await remoteFile(a);parse(f.text);beforeSwitch();
 const scope=a.repo+'/'+a.branch,transfer=dirty&&!stale&&JSON.stringify(parse(base).config)===JSON.stringify(parse(f.text).config);
 const old=transfer?JSON.stringify(model.config):null;
 const moved=transfer?trash.filter(x=>!savedTrash.some(y=>same(x,y))):[];
@@ -1501,7 +1690,7 @@ window.addEventListener('pageshow',event=>{
 if(event.persisted&&leftGithub)location.reload();
 });
 window.addEventListener('beforeunload',event=>{
-if(dirty){persist();if(stale||!stored){event.preventDefault();event.returnValue='';}}
+if(dirty&&(!persist()||stale)){event.preventDefault();event.returnValue='';}
 });
 window.addEventListener('storage',e=>{
 if(!shared&&e.key===bin.passwordKey&&modal.open&&panel.querySelector('[data-bin="list"]'))showTrash();

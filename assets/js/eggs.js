@@ -182,13 +182,15 @@ box.appendChild(b);
 document.body.appendChild(box);
 setTimeout(function () { box.remove(); }, 5600);
 }
-var nickTaps = 0, nickLast = 0;
+var rainTarget, rainTaps = 0, rainLast = 0;
 document.addEventListener('click', function (e) {
-if (!e.target.closest || !e.target.closest('.nick')) return;
+var target = e.target.closest && e.target.closest('.nick, .contact-baguette');
+if (!target) return;
 var now = Date.now();
-nickTaps = now - nickLast < 1000 ? nickTaps + 1 : 1;
-nickLast = now;
-if (nickTaps >= 5) { nickTaps = 0; rain(); }
+rainTaps = target === rainTarget && now - rainLast < 1000 ? rainTaps + 1 : 1;
+rainTarget = target;
+rainLast = now;
+if (rainTaps >= 5) { rainTaps = 0; rain(); }
 });
 var term, out, input, themeButton, hist = [], hi = 0, opened = Date.now();
 function build() {
