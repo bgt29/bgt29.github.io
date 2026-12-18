@@ -388,6 +388,20 @@ root.classList.add('js');
 var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 if (!still) {
 root.classList.add('motion');
+if (!document.hidden && window.PerformanceObserver && PerformanceObserver.supportedEntryTypes &&
+PerformanceObserver.supportedEntryTypes.indexOf('paint') >= 0 &&
+!performance.getEntriesByType('paint').length) {
+var beginEntry = function () {
+painted.disconnect();
+clearTimeout(paintLimit);
+root.classList.remove('before-paint');
+document.dispatchEvent(new Event('site-first-paint'));
+};
+var painted = new PerformanceObserver(beginEntry);
+painted.observe({ type: 'paint', buffered: true });
+root.classList.add('before-paint');
+var paintLimit = setTimeout(beginEntry, 1600);
+}
 setTimeout(function () {
 if (!root.classList.contains('motion-go')) root.classList.add('motion-fail');
 }, 2500);

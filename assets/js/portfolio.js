@@ -426,6 +426,20 @@ if (existing.size) {
 var template = document.createElement('template');
 template.innerHTML = markup;
 var fragment = document.adoptNode(template.content);
+if (document.documentElement.classList.contains('motion-fail') && box.getAnimations && box.animate) {
+var resumeEntry = function (selector, property) {
+var first = box.querySelector(selector);
+if (!first) return;
+var active = first.getAnimations().find(function (a) { return a.transitionProperty === property; });
+if (!active || active.startTime == null || !active.effect || !active.effect.getKeyframes) return;
+var frames = active.effect.getKeyframes(), timing = active.effect.getTiming();
+fragment.querySelectorAll(selector).forEach(function (item) {
+item.animate(frames, timing).startTime = active.startTime;
+});
+};
+resumeEntry('.shelf.fade', 'translate');
+resumeEntry('.shelf .work.fade', 'scale');
+}
 fragment.querySelectorAll('a.work[data-work-id] .work__cover img').forEach(function (img) {
 var previous = existing.get(img.closest('a.work').dataset.workId);
 if (previous && previous.getAttribute('src') === img.getAttribute('src') &&

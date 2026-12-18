@@ -1,4 +1,28 @@
-(function () {
+(function waitForEntry(start) {
+'use strict';
+var root = document.documentElement;
+var deadline = performance.now() + 3600;
+function busy() {
+return (root.matches('.motion:not(.motion-done)') && performance.now() < deadline) ||
+root.matches('.slide-l, .slide-r, .swiping, .vt-tab, .vt-enter');
+}
+function queue() {
+if (document.hidden) {
+document.addEventListener('visibilitychange', queue, { once: true });
+} else if (busy()) {
+setTimeout(queue, 100);
+} else if (window.requestIdleCallback) {
+window.requestIdleCallback(begin, { timeout: 750 });
+} else {
+setTimeout(begin, 0);
+}
+}
+function begin() {
+if (document.hidden || busy()) queue();
+else start();
+}
+requestAnimationFrame(queue);
+})(function () {
 'use strict';
 var glow = document.querySelector('.glow');
 if (!glow) return;
@@ -174,4 +198,4 @@ new MutationObserver(function () { want = cur = palette(); draw(performance.now(
 } else {
 requestAnimationFrame(loop);
 }
-})();
+});

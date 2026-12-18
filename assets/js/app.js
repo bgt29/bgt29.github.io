@@ -1372,16 +1372,23 @@ Array.prototype.forEach.call(items, function (el) { el.classList.add('is-in'); }
 return;
 }
 var vh = window.innerHeight || 800, vw = window.innerWidth || 400, last = 0;
-Array.prototype.forEach.call(items, function (el) {
+var delays = Array.prototype.map.call(items, function (el) {
 var r = el.getBoundingClientRect();
 var d = r.top < vh ? Math.round(Math.max(0, r.top) / vh * 380 + Math.max(0, r.left) / vw * 70) : 0;
 if (d > last) last = d;
-el.style.setProperty('--d', d + 'ms');
+return d;
+});
+Array.prototype.forEach.call(items, function (el, i) {
+el.style.setProperty('--d', delays[i] + 'ms');
 el.classList.add('is-in');
 });
 var done = false;
 var show = function () {
 if (done) return;
+if (root.classList.contains('before-paint') && !document.hidden) {
+document.addEventListener('site-first-paint', show, { once: true });
+return;
+}
 done = true;
 root.classList.add('motion-go');
 setTimeout(function () { root.classList.add('motion-done'); }, last + 1000);
