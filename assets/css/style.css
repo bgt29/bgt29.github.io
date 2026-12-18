@@ -1488,10 +1488,11 @@ body[data-page="services"] .svc-grid { gap: 10px; margin-top: 10px; }
 .svc-jumps .svc-links__item { gap: 8px; border-bottom: 0; }
 }
 @media (prefers-reduced-motion: no-preference) {
-html:has(body[data-page="service"], body[data-page="services"], body[data-page="portfolio"], body[data-page="contacts"]) { scroll-behavior: smooth; }
+html:has(body[data-page="service"], body[data-page="services"], body[data-page="portfolio"], body[data-page="contacts"], body[data-page="site"]) { scroll-behavior: smooth; }
 }
 .svc-group[id] { scroll-margin-block-start: 16px; }
-#prices, #shelf-svc { scroll-margin-block-start: 20px; }
+#prices, #shelf-svc, body[data-page="site"] .links__group[id] { scroll-margin-block-start: 20px; }
+html.motion body[data-page="site"] .links__group[id].fade,
 html.motion body[data-page="service"] :is(.shelf[aria-labelledby="shelf-svc"], #prices).fade {
 translate: none; scale: none;
 }
@@ -1704,6 +1705,19 @@ body:is([data-page="site"], [data-page="articles"], [data-page="article"]) .crum
 a.svc-feat { color: inherit; transition: border-color .25s, transform .45s var(--spring-bounce, ease); }
 a.svc-feat:hover { border-color: var(--stroke-hover); }
 a.svc-feat:hover .svc-feat__title { color: var(--accent); }
+body[data-page="site"] .svc-feat--link .svc-feat__title::after {
+content: "\00a0→" / "";
+color: var(--accent);
+}
+body[data-page="site"] .svc-feat--link:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.site-shortcuts {
+display: flex; flex-wrap: wrap; align-items: center; gap: 0 22px;
+margin: 10px 0 -8px;
+}
+@media (max-width: 400px) {
+.site-shortcuts { column-gap: 13px; }
+.site-shortcuts .svc-hero__jump { gap: 3px; font-size: calc(14px * var(--fs-k, 1)); }
+}
 .site-keys {
 display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px;
 margin: 0; padding: 8px 22px; list-style: none;

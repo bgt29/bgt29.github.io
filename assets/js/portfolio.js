@@ -102,7 +102,7 @@ terms: 'Условия', works: 'Работы', where: 'Где посмотре�
 allReviews: 'Все отзывы', faq: 'Частые вопросы', otherSvc: 'Другие услуги',
 order: 'Цены и как заказать',
 aboutSite: 'О сайте', siteFeatures: 'Что умеет', siteControls: 'Управление',
-siteTech: 'Как сделан',
+siteTech: 'Как устроен сайт',
 months: ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль',
 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'] },
 en: { portfolio: 'Portfolio', all: 'All', photo: 'photo', more: 'Similar work',
@@ -116,7 +116,7 @@ terms: 'Terms', works: 'Work', where: 'Where to see it', reviews: 'Reviews',
 allReviews: 'All reviews', faq: 'Questions', otherSvc: 'Other services',
 order: 'Prices and how to order',
 aboutSite: 'About this site', siteFeatures: 'Features', siteControls: 'Controls',
-siteTech: 'How it’s built',
+siteTech: 'How it works',
 months: ['January', 'February', 'March', 'April', 'May', 'June', 'July',
 'August', 'September', 'October', 'November', 'December'] }
 }[LANG];
@@ -882,7 +882,14 @@ return '<section class="svc-feat fade"><span class="svc-feat__ic">' + U.icon(top
 if (U.page === 'site') {
 var SI = C.siteInfo || {};
 var siteTitle = T(SI.title) || UI.aboutSite;
-var h2 = function (t) { return '<h2 class="links__group fade">' + esc(t) + '</h2>'; };
+var h2 = function (t, id) {
+return '<h2 class="links__group fade"' + (id ? ' id="' + id + '"' : '') + '>' + esc(t) + '</h2>';
+};
+var jump = function (id, label) {
+return '<a class="svc-hero__jump" href="#' + id + '">' + esc(label) + U.icon('arrow', 16) + '</a>';
+};
+var shortcuts = ((SI.controls || []).length ? jump('controls', UI.siteControls) : '') +
+((SI.tech || []).length ? jump('technology', UI.siteTech) : '');
 var tiles = function (list) {
 return '<div class="svc-feats">' + list.map(function (f) {
 var href = f.href ? f.href + (f.href === '/privacy/' && LANG === 'en' ? '?lang=en' : '') : '';
@@ -898,10 +905,12 @@ var sh = crumbs([], siteTitle) +
 '<span class="svc-hero__ic">' + U.icon('code', 28) + '</span>' +
 '<h1 class="svc-hero__title">' + esc(typo(siteTitle)) + '</h1>' +
 (T(SI.lead) ? '<div class="svc-hero__lead"><p>' + esc(typo(T(SI.lead))) + '</p></div>' : '') +
+(shortcuts ? '<nav class="site-shortcuts" aria-label="' +
+(LANG === 'en' ? 'On this page' : 'На этой странице') + '">' + shortcuts + '</nav>' : '') +
 '</header>';
 if ((SI.features || []).length) sh += h2(UI.siteFeatures) + tiles(SI.features);
 if ((SI.controls || []).length) {
-sh += h2(UI.siteControls) + '<ul class="site-keys fade">' + SI.controls.map(function (c) {
+sh += h2(UI.siteControls, 'controls') + '<ul class="site-keys fade">' + SI.controls.map(function (c) {
 return '<li><span class="site-keys__k">' + esc(T(c.keys)) + '</span>' +
 '<span class="site-keys__t">' + esc(typo(T(c.text))) + '</span></li>';
 }).join('') + '</ul>';
@@ -912,7 +921,7 @@ sh += '<div class="faq site-egg-progress" data-site-egg-progress hidden>' +
 '<span data-egg-count></span>' + U.icon('arrow', 16, 'faq__mark') + '</summary>' +
 '<div class="faq__a" data-egg-list></div></details></div>';
 }
-if ((SI.tech || []).length) sh += h2(UI.siteTech) + tiles(SI.tech);
+if ((SI.tech || []).length) sh += h2(UI.siteTech, 'technology') + tiles(SI.tech);
 box.innerHTML = sh;
 }
 if (U.page === 'articles') {
