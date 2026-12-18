@@ -96,14 +96,19 @@ if (retro[i] !== standard[i]) el.style.minHeight = Math.ceil(Math.max(retro[i], 
 function watchLabelSpace() {
 if (!T.phosphorUnlocked()) return;
 document.removeEventListener('site-eggs', watchLabelSpace);
-var pending;
+var pending, ready = false;
 function schedule() {
+if (!ready) return;
 cancelAnimationFrame(pending);
 pending = requestAnimationFrame(reserveLabelSpace);
 }
-document.fonts.load('17px "IBM VGA 8x16"').then(function () {
-document.fonts.ready.then(schedule);
-}).catch(schedule);
+document.fonts.load('17px "IBM VGA 8x16"').then(function (faces) {
+if (!faces.length) return;
+return document.fonts.ready.then(function () {
+ready = true;
+schedule();
+});
+}).catch(function () {   });
 window.addEventListener('resize', schedule);
 document.addEventListener('site-pageview', schedule);
 var page = document.querySelector('main.page');
