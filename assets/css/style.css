@@ -2616,6 +2616,9 @@ body { background: #fff; color: #000; }
 }
 }
 html.motion .fade { opacity: .01; translate: 0 18px; scale: .97; }
+html.motion body[data-page="portfolio"] :is(.shelf, .shelf .work).fade {
+opacity: 1; translate: none; scale: none;
+}
 html.motion.motion-go .fade.is-in,
 html.motion-fail .fade { opacity: 1; translate: none; scale: none; }
 html.motion.motion-go:not(.motion-done) .fade.is-in {
