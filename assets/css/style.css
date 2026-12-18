@@ -2650,6 +2650,22 @@ html.motion .intro .intro__qr { animation: popIn .8s var(--spring-bounce) .35s b
 html.motion body:not([data-page]) .fade { scale: none; }
 html.motion body:not([data-page]) .intro { --hero-start: 1; }
 @keyframes heroIn { from { opacity: 0; translate: 0 24px; scale: var(--hero-start, .965); } }
+@supports (-moz-appearance: none) and (transition-timing-function: linear(0, 1)) {
+body:not([data-page]) {
+--home-entry: linear(0, .008 1.5%, .038 3.5%, .098 6%, .209 9.5%, .504 18%, .639 22.5%, .739 26.5%, .819 30.5%, .888 35%, .941 40%, .979 46%, .995 54%, 1 66%, 1);
+}
+html.motion:not(.vt-nav) body:not([data-page]) .intro { animation-name: homeIntro; animation-timing-function: var(--home-entry); }
+@keyframes homeIntro { from { opacity: 0; top: 24px; } to { top: 0; } }
+html.motion:not(.vt-nav) body:not([data-page]) .fade:is(.tile, .feat, .link-wrap) {
+translate: none;
+top: 18px;
+}
+html.motion.motion-go:not(.vt-nav) body:not([data-page]) .fade:is(.tile, .feat, .link-wrap).is-in,
+html.motion.motion-fail:not(.vt-nav) body:not([data-page]) .fade:is(.tile, .feat, .link-wrap) { top: 0; }
+html.motion.motion-go:not(.motion-done):not(.vt-nav) body:not([data-page]) .fade:is(.tile, .feat, .link-wrap).is-in {
+transition: opacity .5s ease-out var(--d, 0ms), top .9s var(--home-entry) var(--d, 0ms);
+}
+}
 @keyframes popIn { from { opacity: 0; scale: .4; } }
 html.vt-nav .tabs, html.vt-nav .tools, html.vt-nav .intro,
 html.vt-nav .intro .intro__qr { animation: none; }
