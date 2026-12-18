@@ -29,6 +29,10 @@ location.replace(to.pathname + location.search + location.hash);
 })();
 (function () {
 'use strict';
+if (document.querySelector('link[data-home][rel="stylesheet"]') && document.fonts && document.fonts.load) {
+document.fonts.load('800 16px UnboundedHome', 'Аa').catch(function () {});
+document.fonts.load('400 16px OnestHome', 'Аa').catch(function () {});
+}
 var LEVELS = [
 { name: { ru: 'Ночь', en: 'Night' },       dark: true,  glow: .85,
 bg: [20, 22,  4], card: [20, 20,  8], text: [26, 55, 93], dim: [24, 22, 62], faint: [23, 16, 46] },

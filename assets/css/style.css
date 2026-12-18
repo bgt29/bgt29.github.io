@@ -25,14 +25,18 @@ ascent-override: 82%;
 descent-override: 18%;
 src: url(../fonts/ibm-vga-8x16.woff) format('woff');
 }
+:where(html:has(link[data-home][rel="stylesheet"])) {
+--body-face: system-ui;
+--title-face: system-ui;
+}
 :root {
 --maxw: 1000px;
 --bar: 46px;
 --fs-k: var(--wide-type-scale, 1);
 --font: var(--regular-font);
 --phosphor-font: 'IBM VGA 8x16', 'Cascadia Mono', 'SFMono-Regular', Consolas, 'Roboto Mono', 'DejaVu Sans Mono', monospace;
---regular-font: 'Onest', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
---display: 'Unbounded', var(--font);
+--regular-font: var(--body-face, 'Onest'), -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+--display: var(--title-face, 'Unbounded'), var(--font);
 --tile-shadow: 0 1px 0 rgba(255, 255, 255, .8) inset, 0 14px 30px -22px rgba(80, 40, 20, .45);
 --accent: #d9744f;
 --accent-2: #e8a04b;
@@ -488,6 +492,7 @@ font-size: clamp(32px, 4.4vw, 44px); font-weight: 800; line-height: 1.03;
 letter-spacing: -.035em;
 }
 .name__line { display: block; }
+.intro:not(.intro--compact) .name, .projects .feat__title, .projects .tile--feat .link__label { letter-spacing: normal; }
 .nick {
 display: inline-block;
 margin: 12px 0 0; padding: 4px 13px;
@@ -2642,7 +2647,9 @@ html.motion .intro { animation: heroIn .95s var(--spring) backwards; }
 html.motion.before-paint:not(.vt-nav) :is(.tabs, .tools, .intro, .intro__qr) { animation-play-state: paused; }
 html.motion .intro .intro__qr { animation: popIn .8s var(--spring-bounce) .35s backwards; }
 @keyframes barIn { from { opacity: 0; translate: 0 -12px; } }
-@keyframes heroIn { from { opacity: 0; translate: 0 24px; scale: .965; } }
+html.motion body:not([data-page]) .fade { scale: none; }
+html.motion body:not([data-page]) .intro { --hero-start: 1; }
+@keyframes heroIn { from { opacity: 0; translate: 0 24px; scale: var(--hero-start, .965); } }
 @keyframes popIn { from { opacity: 0; scale: .4; } }
 html.vt-nav .tabs, html.vt-nav .tools, html.vt-nav .intro,
 html.vt-nav .intro .intro__qr { animation: none; }
