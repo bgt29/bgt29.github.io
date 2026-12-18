@@ -1,3 +1,4 @@
+window.SITE_TILE_PHOTOS = {"/assets/portfolio/night-portraits/04-s.webp":"/assets/portfolio/night-portraits/04-tile.jpeg?v=abf1170a0f","/assets/portfolio/server-1c-i5-12400/1-s.webp":"/assets/portfolio/server-1c-i5-12400/1-tile.jpeg?v=fd7e1c9a52","/assets/portfolio/sport-drive/1-s.webp":"/assets/portfolio/sport-drive/1-tile.jpeg?v=04cc488eed"};
 window.SITE_PHOTOS = {
 "argumenty": [
 {"src":"/assets/portfolio/argumenty/1.webp","w":1440,"h":900,"thumb":"/assets/portfolio/argumenty/1-s.webp","tw":640,"th":400,"jpg":"/assets/portfolio/argumenty/1.jpg"},

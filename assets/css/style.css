@@ -2626,6 +2626,9 @@ scale .9s var(--spring) var(--d, 0ms);
 html.motion .tabs, html.motion .tools { animation: barIn .8s var(--spring) backwards; }
 html.motion .tools { animation-delay: .05s; }
 html.motion .intro { animation: heroIn .95s var(--spring) backwards; }
+@media (max-width: 640px) and (prefers-reduced-motion: no-preference) {
+html.motion body:not([data-page]) .intro { animation-duration: .6s; }
+}
 html.motion .intro .intro__qr { animation: popIn .8s var(--spring-bounce) .35s backwards; }
 @keyframes barIn { from { opacity: 0; translate: 0 -12px; } }
 @keyframes heroIn { from { opacity: 0; translate: 0 24px; scale: .965; } }

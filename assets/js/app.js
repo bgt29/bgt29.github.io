@@ -352,7 +352,8 @@ return '<a class="tile tile--works fade" href="' + pathFor(LANG, 'portfolio') + 
 icon('arrow', 22) + '</span>' +
 (covers.length
 ? '<span class="tile__covers">' + covers.map(function (c) {
-return '<img src="' + esc(c.thumb) + '" alt="" width="' + c.tw + '" height="' + c.th + '">';
+var thumb = (window.SITE_TILE_PHOTOS || {})[c.thumb] || c.thumb;
+return '<img src="' + esc(thumb) + '" alt="" width="' + c.tw + '" height="' + c.th + '">';
 }).join('') + '</span>'
 : '') +
 '<span class="tile__chips">' + cats.map(function (c) {
@@ -1305,6 +1306,7 @@ document.documentElement.classList.add('swiping');
 }
 var list = order(), i = list.indexOf(PAGE);
 var has = mx < 0 ? i >= 0 && i < list.length - 1 : i > 0;
+if (has && mx && list[i + (mx < 0 ? 1 : -1)] === 'portfolio') warmUp();
 dx = t.clientX - xs;
 setSwipe(mx * (has ? .55 : .14), false);
 }, { passive: true });
@@ -1333,19 +1335,24 @@ if (mode === 'x') { setSwipe(0, true); clearSwipe.t = setTimeout(clearSwipe, 460
 mode = 'no';
 }, { passive: true });
 }
+var coversRequested = false;
 function warmUp() {
-if (!HAS_WORKS || PAGE === 'portfolio' || !window.SITE_RENDER_WORKS) return;
+if (coversRequested || !HAS_WORKS || PAGE === 'portfolio' || !window.SITE_RENDER_WORKS) return;
 var c = navigator.connection;
 if (c && (c.saveData || /(^|-)[23]g$/.test(c.effectiveType || ''))) return;
+coversRequested = true;
 window.SITE_RENDER_WORKS('warm');
 }
-function whenIdle(fn) {
-var go = function () {
-if (window.requestIdleCallback) requestIdleCallback(fn, { timeout: 4000 });
-else setTimeout(fn, 1200);
-};
-if (document.readyState === 'complete') setTimeout(go, 800);
-else window.addEventListener('load', function () { setTimeout(go, 800); }, { once: true });
+function watchPortfolio() {
+var path = pathFor(LANG, 'portfolio');
+function onIntent(e) {
+if (coversRequested) return;
+var link = e.target.closest && e.target.closest('a[href]');
+if (link && link.origin === location.origin && link.pathname === path) warmUp();
+}
+document.addEventListener('focusin', onIntent);
+document.addEventListener('pointerover', onIntent, { passive: true });
+document.addEventListener('pointerdown', onIntent, { passive: true });
 }
 function clearHomeBlocks() {
 var list = ['[data-section="projects"]', '[data-bind="links"]', '[data-section="now"]'];
@@ -1415,5 +1422,5 @@ updateUsdPrices();
 initFade();
 initSwitch();
 initSwipe();
-if (slot('tabs') && !slot('tabs').hidden) whenIdle(warmUp);
+if (HAS_WORKS && slot('tabs') && !slot('tabs').hidden) watchPortfolio();
 })();
