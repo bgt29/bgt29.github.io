@@ -339,14 +339,12 @@ var items = (P.items || []).slice().sort(function (a, b) {
 return String(b.date || '').localeCompare(String(a.date || ''));
 });
 var photos = window.SITE_PHOTOS || {};
-var covers = items.map(function (w) {
-return window.SITE_GALLERY(w, LANG, photos)[0];
-}).filter(Boolean).slice(0, 3);
 var cats = (P.categories || []).filter(function (c) {
 var more = [].concat((c && c.more) || []).some(function (m) { return m && (T(m.url) || m.links); });
 return c && c.id && (P.showEmpty === true || more ||
 items.some(function (w) { return w.category === c.id; }));
 });
+var covers = window.SITE_TILE_COVERS(cats, items, LANG, photos);
 return '<a class="tile tile--works fade" href="' + pathFor(LANG, 'portfolio') + '">' +
 '<span class="tile__head"><span class="tile__title">' + esc(T(P.title) || UI.tabWorks) + '</span>' +
 icon('arrow', 22) + '</span>' +

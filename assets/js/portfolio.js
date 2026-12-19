@@ -214,7 +214,8 @@ if (top) eagerLeft--;
 var priority = top && U.page === 'portfolio' ? ' fetchpriority="high"' :
 (top ? '' : ' loading="lazy" fetchpriority="low"');
 var title = T(w.title), text = String(T(w.text) || '').replace(/\n+/g, ' ');
-var year = when(w.date);
+var org = w.team && catOrg[w.category];
+var meta = [when(w.date), org && T(org.work)].filter(Boolean).join(' · ');
 var image = cover && !withText ? shelfImage(cover) : null;
 var hint = image && image[1] && /^[a-zA-Z0-9+/=]+$/.test(image[1])
 ? ' style="background-image:url(data:image/webp;base64,' + image[1] + ');background-size:cover"' : '';
@@ -231,7 +232,7 @@ return '<a class="work fade" data-work-id="' + esc(w.id) + '" href="' + urlWork(
 (isVideo(cover) ? PLAY_ICON : CAMERA_ICON) + ph.length + '</span>'
 : '') +
 '<span class="work__body">' +
-(year ? '<span class="work__meta">' + esc(year) + '</span>' : '') +
+(meta ? '<span class="work__meta">' + esc(meta) + '</span>' : '') +
 '<span class="work__title">' + esc(typo(title)) + '</span>' +
 (withText && text ? '<span class="work__text">' + esc(typo(text)) + '</span>' : '') +
 '</span>' +

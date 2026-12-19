@@ -4,18 +4,18 @@
   <url><loc>https://kirillbuldakov.ru/en/</loc></url>
   <url><loc>https://kirillbuldakov.ru/portfolio/</loc></url>
   <url><loc>https://kirillbuldakov.ru/en/portfolio/</loc></url>
-  <url><loc>https://kirillbuldakov.ru/portfolio/pc/</loc></url>
-  <url><loc>https://kirillbuldakov.ru/en/portfolio/pc/</loc></url>
-  <url><loc>https://kirillbuldakov.ru/portfolio/service/</loc></url>
-  <url><loc>https://kirillbuldakov.ru/en/portfolio/service/</loc></url>
-  <url><loc>https://kirillbuldakov.ru/portfolio/photo/</loc></url>
-  <url><loc>https://kirillbuldakov.ru/en/portfolio/photo/</loc></url>
   <url><loc>https://kirillbuldakov.ru/portfolio/sites/</loc></url>
   <url><loc>https://kirillbuldakov.ru/en/portfolio/sites/</loc></url>
   <url><loc>https://kirillbuldakov.ru/portfolio/apps/</loc></url>
   <url><loc>https://kirillbuldakov.ru/en/portfolio/apps/</loc></url>
   <url><loc>https://kirillbuldakov.ru/portfolio/ai/</loc></url>
   <url><loc>https://kirillbuldakov.ru/en/portfolio/ai/</loc></url>
+  <url><loc>https://kirillbuldakov.ru/portfolio/pc/</loc></url>
+  <url><loc>https://kirillbuldakov.ru/en/portfolio/pc/</loc></url>
+  <url><loc>https://kirillbuldakov.ru/portfolio/service/</loc></url>
+  <url><loc>https://kirillbuldakov.ru/en/portfolio/service/</loc></url>
+  <url><loc>https://kirillbuldakov.ru/portfolio/photo/</loc></url>
+  <url><loc>https://kirillbuldakov.ru/en/portfolio/photo/</loc></url>
   <url><loc>https://kirillbuldakov.ru/portfolio/other/</loc></url>
   <url><loc>https://kirillbuldakov.ru/en/portfolio/other/</loc></url>
   <url><loc>https://kirillbuldakov.ru/portfolio/photo/night-portraits/</loc></url>
@@ -88,6 +88,16 @@
   <url><loc>https://kirillbuldakov.ru/en/reviews/</loc></url>
   <url><loc>https://kirillbuldakov.ru/services/</loc></url>
   <url><loc>https://kirillbuldakov.ru/en/services/</loc></url>
+  <url><loc>https://kirillbuldakov.ru/services/sites/</loc></url>
+  <url><loc>https://kirillbuldakov.ru/en/services/sites/</loc></url>
+  <url><loc>https://kirillbuldakov.ru/services/bitrix24-sites/</loc></url>
+  <url><loc>https://kirillbuldakov.ru/en/services/bitrix24-sites/</loc></url>
+  <url><loc>https://kirillbuldakov.ru/services/apps/</loc></url>
+  <url><loc>https://kirillbuldakov.ru/en/services/apps/</loc></url>
+  <url><loc>https://kirillbuldakov.ru/services/ai/</loc></url>
+  <url><loc>https://kirillbuldakov.ru/en/services/ai/</loc></url>
+  <url><loc>https://kirillbuldakov.ru/services/seo-geo/</loc></url>
+  <url><loc>https://kirillbuldakov.ru/en/services/seo-geo/</loc></url>
   <url><loc>https://kirillbuldakov.ru/services/pc-build/</loc></url>
   <url><loc>https://kirillbuldakov.ru/en/services/pc-build/</loc></url>
   <url><loc>https://kirillbuldakov.ru/services/upgrade/</loc></url>
@@ -106,16 +116,6 @@
   <url><loc>https://kirillbuldakov.ru/en/services/smm/</loc></url>
   <url><loc>https://kirillbuldakov.ru/services/design/</loc></url>
   <url><loc>https://kirillbuldakov.ru/en/services/design/</loc></url>
-  <url><loc>https://kirillbuldakov.ru/services/sites/</loc></url>
-  <url><loc>https://kirillbuldakov.ru/en/services/sites/</loc></url>
-  <url><loc>https://kirillbuldakov.ru/services/bitrix24-sites/</loc></url>
-  <url><loc>https://kirillbuldakov.ru/en/services/bitrix24-sites/</loc></url>
-  <url><loc>https://kirillbuldakov.ru/services/seo-geo/</loc></url>
-  <url><loc>https://kirillbuldakov.ru/en/services/seo-geo/</loc></url>
-  <url><loc>https://kirillbuldakov.ru/services/apps/</loc></url>
-  <url><loc>https://kirillbuldakov.ru/en/services/apps/</loc></url>
-  <url><loc>https://kirillbuldakov.ru/services/ai/</loc></url>
-  <url><loc>https://kirillbuldakov.ru/en/services/ai/</loc></url>
   <url><loc>https://kirillbuldakov.ru/contacts/</loc></url>
   <url><loc>https://kirillbuldakov.ru/en/contacts/</loc></url>
   <url><loc>https://kirillbuldakov.ru/about-site/</loc></url>

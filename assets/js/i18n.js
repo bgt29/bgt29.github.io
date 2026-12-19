@@ -33,6 +33,20 @@ var photo = originals[n - 1];
 return (record.galleryEdits && record.galleryEdits[photo.jpg || photo.src]) || photo;
 });
 };
+window.SITE_TILE_COVERS = function (categories, items, language, galleries) {
+var covers = [];
+categories.some(function (cat) {
+items.some(function (work) {
+if (work.category !== cat.id) return false;
+var cover = window.SITE_GALLERY(work, language, galleries)[0];
+if (!cover || !cover.thumb) return false;
+covers.push(cover);
+return true;
+});
+return covers.length === 3;
+});
+return covers;
+};
 window.SITE_LANG = lang;
 window.SITE_T = t;
 window.SITE_HAS_EN = !!(english && english.enabled !== false);
