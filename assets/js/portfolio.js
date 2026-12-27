@@ -197,8 +197,8 @@ return '<button class="' + cls + ' ' + cls + '--' + dir + '" type="button" aria-
 var ART_UI = {
 ru: { title: 'Статьи', useful: 'Полезное', all: 'Все статьи', more: 'Ещё статьи',
 services: 'Услуги по теме', min: 'мин чтения', calculate: 'Рассчитать стоимость сборки',
-source: 'Материал из моего Telegram-канала «Про ПК» ·', post: 'пост',
-sources: 'Собрано из постов моего Telegram-канала «Про ПК»:' },
+source: 'Материал из моего Telegram-канала ·', post: 'пост',
+sources: 'Собрано из постов моего Telegram-канала:' },
 en: { title: 'Articles', useful: 'Useful reading', all: 'All articles', more: 'More articles',
 services: 'Related services', min: 'min read', calculate: 'Calculate the build fee',
 source: 'From my Telegram channel (in Russian) ·', post: 'post',
@@ -284,6 +284,7 @@ socials(m) +
 '</div>';
 }
 var VKu = (C.services || {}).orderVk;
+var maxUrl = window.SITE_MAX_URL(C.links);
 if (m.offer && /t\.me\//.test(T(m.url))) {
 var sv = ((C.services || {}).pages || []).filter(function (x) { return x && x.id === m.ask; })[0];
 var ic = sv && sv.icon ? sv.icon : (m.ask === 'extra' ? 'more' : m.icon);
@@ -301,6 +302,9 @@ U.icon('telegram', 16) + 'Telegram</a>' +
 (VKu ? '<a class="more__btn more__btn--vk" data-contact-channel="vk" href="' + esc(VKu) + '" target="_blank" rel="noopener"' +
 ' aria-label="' + esc((LANG === 'en' ? 'Message me on VK: ' : 'Написать в ВК: ') + title) + '">' +
 U.icon('vk', 16) + (LANG === 'en' ? 'VK' : 'ВК') + '</a>' : '') +
+(maxUrl ? '<a class="more__btn more__btn--max" data-contact-channel="max" href="' + esc(maxUrl) + '" target="_blank" rel="noopener"' +
+' aria-label="' + esc((LANG === 'en' ? 'Message me on MAX: ' : 'Написать в MAX: ') + title) + '">' +
+U.icon('max', 16) + 'MAX</a>' : '') +
 '</span>' +
 '</div>';
 }

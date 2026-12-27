@@ -46,7 +46,7 @@ return n + (k === 1 && h !== 11 ? ' отзыв' : k >= 2 && k <= 4 && (h < 12 ||
 },
 tabLinks: 'Ссылки', tabWorks: 'Портфолио', tabs: 'Разделы сайта', qr: 'QR-код сайта', aboutSite: 'О сайте',
 services: 'Услуги', servicesHeading: 'Услуги и цены', deal: 'по договорённости', order: 'Как заказать',
-write: 'Написать в Telegram', writeVk: 'Написать в ВК', seller: 'Исполнитель', inn: 'ИНН', offer: 'Договор-оферта',
+write: 'Написать в Telegram', writeVk: 'Написать в ВК', writeMax: 'Написать в MAX', seller: 'Исполнитель', inn: 'ИНН', offer: 'Договор-оферта',
 other: { code: 'EN', lang: 'en', title: 'English version' } },
 en: { page: 'Personal page', links: 'My links', now: 'Now',
 copy: 'Copy address', copied: 'Address copied', copyByHand: 'Copy the address:',
@@ -58,7 +58,7 @@ reviews: 'Reviews', reviewsAll: 'All reviews', reviewsMore: 'Reviews on this sit
 reviewCase: 'See the work', reviewProjects: 'Projects', reviewsCount: function (n) { return n + (n === 1 ? ' review' : ' reviews'); },
 tabLinks: 'Links', tabWorks: 'Portfolio', tabs: 'Site sections', qr: 'QR code of the site', aboutSite: 'About this site',
 services: 'Services', servicesHeading: 'Services and prices', deal: 'by agreement', order: 'How to order',
-write: 'Message me on Telegram', writeVk: 'Message me on VK', seller: 'Contractor', inn: 'TIN', offer: 'Public offer (in Russian)',
+write: 'Message me on Telegram', writeVk: 'Message me on VK', writeMax: 'Message me on MAX', seller: 'Contractor', inn: 'TIN', offer: 'Public offer (in Russian)',
 other: { code: 'RU', lang: 'ru', title: 'Русская версия' } }
 }[LANG];
 var P = C.portfolio || {};
@@ -291,6 +291,7 @@ document.body.appendChild(s);
 });
 }
 var BRAND = {
+max: 'linear-gradient(135deg, #00c6fb, #2066ff 50%, #863bfc)',
 telegram: '#2aa3e0', instagram: 'linear-gradient(45deg, #f9a13a, #e1306c 55%, #833ab4)',
 vk: '#0077ff', itd: '#1d1d1d', avito: '#00aaff', github: '#24292f', gitlab: '#fc6d26',
 boosty: '#f15f2c', youtube: '#ff0033', x: '#111111', threads: '#111111', discord: '#5865f2',
@@ -301,6 +302,7 @@ steam: '#171a21', epicgames: '#2a2a2a', xbox: '#107c10', playstation: '#0070d1',
 function tile(l, big) {
 var url = T(l.url), handle = T(l.handle);
 var mail = /^mailto:/i.test(url);
+var rel = l.sameAs === false ? 'noopener' : 'noopener me';
 var cls = 'link tile' + (big ? ' tile--feat' : '');
 var inner =
 '<span class="link__icon" style="--brand: ' + (BRAND[l.icon] || 'var(--accent)') + '">' +
@@ -319,13 +321,13 @@ inner + icon('copy', 18, 'link__arrow i-copy') + icon('check', 18, 'link__arrow 
 }
 if (!mail && !l.copy) {
 return '<a class="' + cls + ' fade" href="' + esc(url) + '"' +
-' target="_blank" rel="noopener me">' + inner + icon('out', 18, 'link__arrow') + '</a>';
+' target="_blank" rel="' + rel + '">' + inner + icon('out', 18, 'link__arrow') + '</a>';
 }
 var address = mail ? url.replace(/^mailto:/i, '').split('?')[0] : T(l.copy);
 var copyLabel = mail ? UI.copy : UI.copyNick;
 return '<div class="link-wrap fade">' +
 '<a class="' + cls + (mail ? ' link--mail' : '') + '" href="' + esc(url) + '"' +
-' target="_blank" rel="noopener me">' + inner + '</a>' +
+' target="_blank" rel="' + rel + '">' + inner + '</a>' +
 '<button class="link__copy" type="button" data-copy="' + esc(address) + '"' +
 (mail ? '' : ' data-copied="' + esc(UI.nickCopied) + '"') +
 ' aria-label="' + esc(copyLabel + ' ' + address) + '" title="' + esc(copyLabel) + '">' +
@@ -766,7 +768,7 @@ var t = askText(ask);
 if (!url || !t || !/^https:\/\/t\.me\//i.test(url)) return url;
 return url + (url.indexOf('?') < 0 ? '?' : '&') + 'text=' + encodeURIComponent(t);
 }
-function ctaPair(ask, tg, cls, vk) {
+function contactButtons(ask, tg, cls, vk) {
 var S = C.services || {}, out = '';
 if (S.orderUrl) {
 out += '<a class="cta-btn cta-btn--tg' + (cls ? ' ' + cls : '') + '" data-contact-channel="telegram" href="' + esc(askUrl(S.orderUrl, ask)) + '" target="_blank" rel="noopener">' +
@@ -776,6 +778,11 @@ if (S.orderVk) {
 out += '<a class="cta-btn cta-btn--vk" data-contact-channel="vk" href="' + esc(S.orderVk) + '" target="_blank" rel="noopener">' +
 icon('vk', 18) + '<span class="cta-long">' + esc(vk || UI.writeVk) + '</span><span class="cta-short">' + (LANG === 'en' ? 'VK' : 'ВК') + '</span></a>';
 }
+var maxUrl = window.SITE_MAX_URL(C.links);
+if (maxUrl) {
+out += '<a class="cta-btn cta-btn--max" data-contact-channel="max" href="' + esc(maxUrl) + '" target="_blank" rel="noopener">' +
+icon('max', 18) + '<span class="cta-long">' + esc(UI.writeMax) + '</span><span class="cta-short">MAX</span></a>';
+}
 return out ? '<div class="cta-row">' + out + '</div>' : '';
 }
 function svcExtra() {
@@ -783,7 +790,7 @@ var x = C.services.extra, url = askUrl(C.services.orderUrl, 'extra');
 if (!x || !T(x.title)) return '';
 var ex = (x.examples || []).map(function (e) { return T(e); }).filter(Boolean);
 var vkX = C.services.orderVk;
-if (vkX) {
+if (vkX || window.SITE_MAX_URL(C.links)) {
 return '<div class="svc-card svc-card--extra svc-card--static fade">' +
 '<span class="svc-card__ic">' + icon('more', 24) + '</span>' +
 '<span class="svc-card__body"><span class="svc-card__title">' + esc(T(x.title)) + '</span>' +
@@ -812,7 +819,7 @@ if (!T(S.order) && !S.orderUrl) return '';
 return '<h2 class="links__group fade">' + esc(UI.order) + '</h2>' +
 '<div class="svc svc--order fade">' +
 (T(S.order) ? '<p class="svc__order">' + esc(typo(T(S.order))) + '</p>' : '') +
-ctaPair(ask || S.ask) +
+contactButtons(ask || S.ask) +
 '</div>';
 }
 function svcSeller() {
@@ -885,12 +892,18 @@ var draft = UI.bugDraft + page + ' — ';
 if (/^https:\/\/t\.me\//i.test(bug)) bug += (bug.indexOf('?') < 0 ? '?' : '&') + 'text=' + encodeURIComponent(draft);
 else if (/^mailto:/i.test(bug)) bug += '?subject=' + encodeURIComponent(UI.bug) + '&body=' + encodeURIComponent(draft);
 var vkBug = (C.services || {}).orderVk;
-line = (vkBug
-? '<span class="footer__bug footer__bug--two">' + icon('bug', 15) +
-'<span>' + esc(UI.bugTo) + ' <a href="' + esc(bug) + '" target="_blank" rel="noopener">Telegram</a> ' +
-esc(UI.bugOr) + ' <a href="' + esc(vkBug) + '" target="_blank" rel="noopener">' + (LANG === 'en' ? 'VK' : 'ВК') + '</a></span></span>'
-: '<a class="footer__bug" href="' + esc(bug) + '" target="_blank" rel="noopener">' +
-icon('bug', 15) + esc(UI.bug) + '</a>') + line;
+var maxBug = window.SITE_MAX_URL(C.links);
+if (vkBug || maxBug) {
+var channels = [['Telegram', bug], [LANG === 'en' ? 'VK' : 'ВК', vkBug], ['MAX', maxBug]]
+.filter(function (item) { return item[1]; })
+.map(function (item) { return '<a href="' + esc(item[1]) + '" target="_blank" rel="noopener">' + item[0] + '</a>'; });
+var last = channels.pop();
+line = '<span class="footer__bug footer__bug--two">' + icon('bug', 15) +
+'<span>' + esc(UI.bugTo) + ' ' + channels.join(', ') + ' ' + esc(UI.bugOr) + ' ' + last + '</span></span>' + line;
+} else {
+line = '<a class="footer__bug" href="' + esc(bug) + '" target="_blank" rel="noopener">' +
+icon('bug', 15) + esc(UI.bug) + '</a>' + line;
+}
 }
 var more = [];
 if (C.contacts) {
@@ -1417,7 +1430,7 @@ initCopy();
 initTap();
 initNoDrag();
 initQr();
-window.SITE_UTIL = { esc: esc, typo: typo, asset: asset, icon: icon, brand: BRAND, askUrl: askUrl, cta: ctaPair,
+window.SITE_UTIL = { esc: esc, typo: typo, asset: asset, icon: icon, brand: BRAND, askUrl: askUrl, cta: contactButtons,
 articles: artItems, artCard: artCard, aboutFacts: aboutFacts,
 page: PAGE, cat: CAT, work: WORK, svcId: SVC, art: ART,
 svc: { priceText: priceText, usdBadge: usdBadge, updateUsdPrices: updateUsdPrices, rows: svcRows, notes: svcNotes, order: svcOrder, seller: svcSeller, card: svcCard,

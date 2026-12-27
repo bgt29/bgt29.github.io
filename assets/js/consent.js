@@ -59,7 +59,7 @@ if (!loaded || get() !== 'yes' || !window.ym || editorBrowser() ||
 var link = e.target.closest && e.target.closest('a[data-contact-channel]');
 if (!link) return;
 var channel = link.getAttribute('data-contact-channel');
-if (['telegram', 'vk', 'email'].indexOf(channel) < 0) return;
+if (['telegram', 'vk', 'max', 'email'].indexOf(channel) < 0) return;
 window.ym(+ID, 'reachGoal', 'contact_' + channel, { page: location.pathname });
 });
 function loadMetrika() {

@@ -49,5 +49,9 @@ return covers;
 };
 window.SITE_LANG = lang;
 window.SITE_T = t;
+window.SITE_MAX_URL = function (links) {
+var profile = (links || []).find(function (link) { return link.short === 'max' && link.icon === 'max'; });
+return profile ? t(profile.url) : '';
+};
 window.SITE_HAS_EN = !!(english && english.enabled !== false);
 })();
