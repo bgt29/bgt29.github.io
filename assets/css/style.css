@@ -2710,6 +2710,12 @@ body { background: #fff; color: #000; }
 html.motion .fade { opacity: .01; translate: 0 18px; scale: .97; }
 html.motion body[data-page="portfolio"] .shelf.fade { opacity: 1; scale: none; }
 html.motion body[data-page="portfolio"] .shelf .work.fade { opacity: 1; translate: none; }
+html.motion body[data-page="category"] .work.fade,
+html.motion body[data-page="work"] :is(.gallery, .work-page:has(> .gallery)).fade,
+html.motion body[data-page="service"] :is(.svc-kit, .shelf, .shelf .work).fade,
+html.motion body[data-page="articles"] .art-card.fade,
+html.motion body[data-page="article"] .art.fade,
+html.motion body[data-page="contacts"] .contact-profile.fade { opacity: 1; }
 html.motion.motion-go .fade.is-in,
 html.motion-fail .fade { opacity: 1; translate: none; scale: none; }
 html.motion.motion-go:not(.motion-done) .fade.is-in {
