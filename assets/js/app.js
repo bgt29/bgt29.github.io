@@ -567,13 +567,16 @@ return m ? MONTHS[+m[2] - 1] + ' ' + m[1] : (d || '');
 var STAR = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="currentColor">' +
 '<path d="M12 2.6l2.9 6 6.6.8-4.9 4.6 1.3 6.5L12 17.3l-5.9 3.2 1.3-6.5L2.5 9.4l6.6-.8z"/></svg>';
 function stars(n) { return '<span class="stars" aria-hidden="true">' + new Array((n || 5) + 1).join(STAR) + '</span>'; }
+function ratingScore(score) {
+return LANG === 'en' ? String(score).replace(',', '.') : score;
+}
 function renderHeroRating(intro) {
 var old = intro.querySelector('.intro__rating');
 if (old) old.remove();
 if (PAGE !== 'reviews') return;
 var r = (C.reviews || {}).rating || {};
 if (!r.score) return;
-var score = LANG === 'en' ? String(r.score).replace(',', '.') : r.score;
+var score = ratingScore(r.score);
 var count = [UI.reviewsCount(r.count), T(r.where)].filter(Boolean).join(' ');
 var inner = STAR + '<strong>' + esc(score) + '</strong><span>' + esc(count) + '</span>';
 var url = T(r.url);
@@ -608,7 +611,7 @@ var head = full
 : r.score
 ? '<div class="rating fade">' +
 '<div class="rating__score">' +
-'<span class="rating__num">' + esc(r.score) + '</span>' +
+'<span class="rating__num">' + esc(ratingScore(r.score)) + '</span>' +
 '<span class="rating__stars">' + stars(5) +
 '<span class="rating__count">' + esc(UI.reviewsCount(r.count) + ' ' + T(r.where)) + '</span></span>' +
 '</div>' +
