@@ -1295,7 +1295,8 @@ radial-gradient(60% 50% at 100% 0%, var(--g-rt, transparent), transparent 78%),
 radial-gradient(60% 50% at 100% 50%, var(--g-rm, transparent), transparent 78%),
 radial-gradient(60% 50% at 100% 100%, var(--g-rb, transparent), transparent 78%),
 radial-gradient(54% 54% at 50% 0%, var(--g-tm, transparent), transparent 78%),
-radial-gradient(54% 54% at 50% 100%, var(--g-bm, transparent), transparent 78%);
+radial-gradient(54% 54% at 50% 100%, var(--g-bm, transparent), transparent 78%),
+radial-gradient(70% 80% at 50% 40%, var(--g-center, transparent), transparent 85%);
 opacity: 0;
 transition: opacity .8s var(--ease);
 }
@@ -1316,6 +1317,31 @@ animation-play-state: paused;
 .gallery__slide img,
 .gallery__slide video { display: block; width: 100%; height: 100%; object-fit: contain; }
 .gallery__slide video { background: #000; }
+@supports (mask: url("") center / contain no-repeat) and selector(:has(> img)) and selector(&) {
+.gallery__slide:has(> img[src="/assets/portfolio/mirumir/6.webp"]) {
+--phone-light: #426853; --phone-shade: #0c1713;
+}
+.gallery__slide:has(> img[src="/assets/portfolio/argumenty/4.webp"]) {
+--phone-light: #953337; --phone-shade: #1b0e13;
+}
+.gallery__slide:has(> img[src="/assets/portfolio/os24-news/3.webp"]) {
+--phone-light: #237b79; --phone-shade: #07181e;
+}
+.gallery__slide:has(> img[width="1600"][height="1000"]:is(
+[src="/assets/portfolio/mirumir/6.webp"],
+[src="/assets/portfolio/argumenty/4.webp"],
+[src="/assets/portfolio/os24-news/3.webp"]
+)) {
+background: var(--phone-shade);
+&::before {
+opacity: 1;
+background: radial-gradient(ellipse 56% 90% at 50% 12%, var(--phone-light), transparent 96%);
+}
+& > img {
+mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 1000'%3E%3Crect x='345' y='57' width='413' height='886' rx='48'/%3E%3Crect x='842' y='57' width='413' height='886' rx='48'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+}
+}
 .gallery__nav {
 position: absolute; top: 50%;
 transform: translateY(-50%);
