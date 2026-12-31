@@ -412,7 +412,19 @@ U.icon('arrow', 16, 'faq__mark') + '</summary>' +
 }).join('') + '</div>';
 }
 var portfolioName = T(P.title) || UI.portfolio;
-if (U.page === 'portfolio') {
+var index = new Map(items.map(function (w) { return [w.id, w]; }));
+var sharedIds = U.page === 'portfolio' ? new URLSearchParams(location.search).get('selection') : null;
+if (sharedIds !== null) {
+var selected = Array.from(new Set(sharedIds.split(',')))
+.map(function (id) { return index.get(id); }).filter(Boolean);
+var heading = LANG === 'en' ? 'Shared collection' : 'Подборка работ';
+var allWorks = LANG === 'en' ? 'Full portfolio' : 'Все работы';
+box.innerHTML = '<header class="pagehead fade"><h2 class="pagehead__title">' + heading + '</h2>' +
+'<p class="pagehead__sub">' + (selected.length ? count(selected.length) :
+(LANG === 'en' ? 'No projects found for this link.' : 'По этой ссылке работ не найдено.')) + '</p>' +
+'<a class="shelf__order" href="' + urlPortfolio() + '">' + allWorks + U.icon('arrow', 16) + '</a></header>' +
+'<div class="works__grid">' + selected.map(function (w) { return card(w, true); }).join('') + '</div>';
+} else if (U.page === 'portfolio') {
 var jumps = [];
 var shelves = cats.map(function (c) {
 var list = inCat(c.id);
@@ -1023,13 +1035,32 @@ if (new URLSearchParams(location.search).has('prerender')) return;
 var preview = self !== top;
 var en = LANG === 'en', name = en ? 'Favorites' : 'Избранное';
 var icon = '<svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 21 3.8 13C-2 7.1 5.5-.8 12 5.8 18.5-.8 26 7.1 20.2 13Z"/></svg>';
-var prefix = 'kb-favorite:', saved = new Map(), index = new Map(items.map(function (w) { return [w.id,w]; }));
+var prefix = 'kb-favorite:', saved = new Map();
 var panel = document.createElement('dialog');
 panel.className = 'fav-panel';
 panel.setAttribute('aria-labelledby','fav-title');
 panel.innerHTML = '<header><h2 id="fav-title">' + name + '</h2><button type="button" aria-label="' +
 (en ? 'Close' : 'Закрыть') + '">×</button></header><p></p><div class="works__grid"></div>';
 var grid = panel.querySelector('.works__grid');
+var copy = document.createElement('button');
+copy.type = 'button';
+copy.className = 'cta-btn';
+copy.innerHTML = U.icon('copy', 18) + '<span>' +
+(en ? 'Copy collection link' : 'Скопировать ссылку на подборку') + '</span>';
+grid.before(copy);
+function sortedIds() {
+return Array.from(saved.keys()).sort(function (a,b) { return saved.get(b)-saved.get(a); });
+}
+copy.onclick = async function () {
+if (!saved.size) return;
+var url = location.origin + urlPortfolio() + '?selection=' + sortedIds().map(encodeURIComponent).join(',');
+try {
+await U.copyText(url, panel);
+announce(en ? 'Collection link copied' : 'Ссылка на подборку скопирована');
+} catch (e) {
+window.prompt(en ? 'Copy the collection link' : 'Скопируйте ссылку на подборку', url);
+}
+};
 var launcher = document.createElement('button');
 launcher.className = 'fav-open';
 launcher.type = 'button';
@@ -1096,7 +1127,8 @@ var focus = Array.from(grid.querySelectorAll('button')).indexOf(document.activeE
 panel.querySelector('p').textContent = saved.size ?
 (en ? 'Saved in this browser only.' : 'Список хранится только в этом браузере.') :
 (en ? 'Tap the heart on a project to save it here.' : 'Нажмите на сердечко на карточке работы, чтобы сохранить её здесь.');
-grid.innerHTML = Array.from(saved.keys()).sort(function (a,b) { return saved.get(b)-saved.get(a); })
+copy.hidden = !saved.size;
+grid.innerHTML = sortedIds()
 .map(function (id) { return card(index.get(id),false); }).join('');
 grid.querySelectorAll('.fade').forEach(function (a) { a.classList.remove('fade'); });
 decorate(grid);

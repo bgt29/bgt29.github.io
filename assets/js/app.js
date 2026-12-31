@@ -471,7 +471,7 @@ box.innerHTML = feat.map(function (l) { return tile(l, true); }).join('') +
 items.map(projectCard).join('');
 box.hidden = false;
 }
-function copyText(text) {
+function copyText(text, container) {
 if (navigator.clipboard && window.isSecureContext) {
 return navigator.clipboard.writeText(text);
 }
@@ -481,7 +481,7 @@ ta.value = text;
 ta.setAttribute('readonly', '');
 ta.style.position = 'fixed';
 ta.style.opacity = '0';
-document.body.appendChild(ta);
+(container || document.body).appendChild(ta);
 ta.select();
 var done = false;
 try { done = document.execCommand('copy'); } catch (e) {}
@@ -933,6 +933,8 @@ if (!window.SITE_HAS_EN) { a.hidden = true; a.removeAttribute('href'); return; }
 var o = UI.other;
 a.hidden = false;
 a.href = pathFor(o.lang, PAGE);
+var selection = new URLSearchParams(location.search).get('selection');
+if (PAGE === 'portfolio' && selection !== null) a.search = '?selection=' + encodeURIComponent(selection).replace(/%2C/g, ',');
 a.hreflang = o.lang;
 a.lang = o.lang;
 a.title = o.title;
@@ -1229,6 +1231,7 @@ if (!a || (a.target && a.target !== '_self') || a.hasAttribute('download')) retu
 if (a.origin !== location.origin || a.search || a.hash) return;
 var page = tabPageOf(a.pathname);
 if (!page) return;
+if (page === 'portfolio' && PAGE === page && new URLSearchParams(location.search).has('selection')) return;
 e.preventDefault();
 var from = tabPageOf(location.pathname) || PAGE, prev = location.href;
 if (page === from) return;
@@ -1433,7 +1436,7 @@ initCopy();
 initTap();
 initNoDrag();
 initQr();
-window.SITE_UTIL = { esc: esc, typo: typo, asset: asset, icon: icon, brand: BRAND, askUrl: askUrl, cta: contactButtons,
+window.SITE_UTIL = { copyText: copyText, esc: esc, typo: typo, asset: asset, icon: icon, brand: BRAND, askUrl: askUrl, cta: contactButtons,
 articles: artItems, artCard: artCard, aboutFacts: aboutFacts,
 page: PAGE, cat: CAT, work: WORK, svcId: SVC, art: ART,
 svc: { priceText: priceText, usdBadge: usdBadge, updateUsdPrices: updateUsdPrices, rows: svcRows, notes: svcNotes, order: svcOrder, seller: svcSeller, card: svcCard,
